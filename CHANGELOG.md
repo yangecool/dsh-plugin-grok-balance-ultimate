@@ -3,6 +3,23 @@
 All notable changes to this plugin are documented here. Version numbers follow
 [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Encrypted reasoning replay**: a completed response records the provider's
+  reasoning items and hosted calls on the Harness `finish.replayState` envelope
+  and replays them, in provider order, on the next request.
+- **Hosted search citations**: hosted `web_search` answers append deduplicated
+  `url_citation` sources at the end of the reply; a source whose title repeats
+  its URL renders the URL once.
+- **Provider-hosted tools**: sessions declare the subscription's server-side
+  `web_search`, `x_search`, and `code_interpreter` tools. Their calls stay out
+  of the transcript and replay with the next request.
+- **Search-provider yielding**: the Grok web-search provider steps aside inside
+  a live session on another model route, so a second signed-in subscription
+  keeps its own search without a `WEB_PROVIDER_AMBIGUOUS` failure.
+
 ## [0.1.0] - 2026-11-15
 
 First release: Grok subscription integration for the DeepSeek Harness Web GUI,

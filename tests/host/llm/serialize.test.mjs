@@ -7,7 +7,7 @@
  */
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
-import { resolveGrokReasoningEffort, serializeGrokRequest } from '../../../lib/host/llm/index.js';
+import { DEFAULT_HOSTED_TOOLS, resolveGrokReasoningEffort, serializeGrokRequest } from '../../../lib/host/llm/index.js';
 
 const user = (text) => ({ role: 'user', content: [{ type: 'text', text }] });
 
@@ -56,7 +56,7 @@ describe('Grok Responses request serialization', () => {
     assert.ok(!('max_output_tokens' in body));
   });
 
-  it('replaces a colliding function with an owned hosted web_search and pins x_search bounds', async () => {
+  it('replaces colliding functions and declares the owned hosted tools', async () => {
     const base = { provider: 'grok', model: 'grok-4.6', messages: [] };
     const webOwned = await serializeGrokRequest({
       ...base,
@@ -80,6 +80,25 @@ describe('Grok Responses request serialization', () => {
     assert.deepEqual(pinned.tools, [
       { type: 'web_search', filters: { excluded_domains: ['reddit.com'] } },
       { type: 'x_search', from_date: '2026-01-01', to_date: '2026-08-29' },
+    ]);
+
+    const executed = await serializeGrokRequest(base, 'high', undefined, [
+      { wireName: 'web_search' },
+      { wireName: 'x_search' },
+      { wireName: 'code_interpreter' },
+    ]);
+    assert.deepEqual(executed.tools, [
+      { type: 'web_search' },
+      { type: 'x_search' },
+      { type: 'code_interpreter' },
+    ]);
+  });
+
+  it('owns provider-hosted web search, X search, and code execution by default', () => {
+    assert.deepEqual(DEFAULT_HOSTED_TOOLS.map((spec) => spec.wireName), [
+      'web_search',
+      'x_search',
+      'code_interpreter',
     ]);
   });
 
@@ -118,7 +137,15 @@ describe('Grok Responses request serialization', () => {
       { code: 'UNSUPPORTED_TOOL' },
     );
     await assert.rejects(
-      serializeGrokRequest(options, 'high', undefined, [{ wireName: 'code_interpreter' }]),
+      serializeGrokRequest(options, 'high', undefined, [{ wireName: 'code_interpreter', entry: { type: 'x_search' } }]),
+      { code: 'UNSUPPORTED_TOOL' },
+    );
+    await assert.rejects(
+      serializeGrokRequest(options, 'high', undefined, [{ wireName: 'code_interpreter', entry: { type: 'code_interpreter', container: 'auto' } }]),
+      { code: 'UNSUPPORTED_TOOL' },
+    );
+    await assert.rejects(
+      serializeGrokRequest(options, 'high', undefined, [{ wireName: 'sports_search' }]),
       { code: 'UNSUPPORTED_HOSTED_TOOL' },
     );
   });

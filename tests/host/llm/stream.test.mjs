@@ -235,6 +235,7 @@ describe('Grok direct Responses translation', () => {
               annotations: [
                 { type: 'url_citation', url: 'https://docs.example/plan', title: 'Plan' },
                 { type: 'url_citation', url: 'https://docs.example/plan', title: 'Plan again' },
+                { type: 'url_citation', url: 'https://docs.example/dup', title: 'https://docs.example/dup' },
               ],
             }],
           },
@@ -242,7 +243,7 @@ describe('Grok direct Responses translation', () => {
       },
     }, '[DONE]']);
     const text = chunks.find((chunk) => chunk.type === 'block-end' && chunk.block?.type === 'text');
-    assert.deepEqual(text.block, { type: 'text', text: '118 yuan\nPlan https://docs.example/plan' });
+    assert.deepEqual(text.block, { type: 'text', text: '118 yuan\nPlan https://docs.example/plan\nhttps://docs.example/dup' });
     const finish = chunks.at(-1);
     assert.equal(finish.type, 'finish');
     assert.deepEqual(finish.replayState.blocks.map((block) => block.type), ['reasoning', 'text']);
@@ -272,6 +273,29 @@ describe('Grok direct Responses translation', () => {
     // A hosted call owns no durable block, so both searches ride on the answer.
     assert.deepEqual(finish.replayState.blocks.map((block) => block.type), ['reasoning', 'text']);
     assert.deepEqual(finish.replayState.blocks[1].hostedBefore.map((item) => item.id), ['ws1', 'ws2']);
+  });
+
+  it('hides and replays provider-hosted X search and code execution', async () => {
+    const chunks = await collect([{
+      type: 'response.completed',
+      response: {
+        id: 'resp_hosted_mix',
+        output: [
+          { type: 'reasoning', id: 'r0', status: 'completed', encrypted_content: 'sealed', summary: [] },
+          { type: 'custom_tool_call', id: 'xt0', status: 'completed', call_id: 'xt0', name: 'x_keyword_search', input: 'grok' },
+          { type: 'code_interpreter_call', id: 'ci0', status: 'completed', code: 'print(7*6)', outputs: [] },
+          { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'answer' }] },
+        ],
+      },
+    }, '[DONE]']);
+    // Hosted calls are bookkeeping: neither the X search name nor the code reaches the transcript.
+    assert.equal(chunks.some((chunk) => chunk.type === 'text-delta' && /x_keyword_search|print\(7\*6\)/u.test(chunk.text)), false);
+    const text = chunks.find((chunk) => chunk.type === 'block-end' && chunk.block?.type === 'text');
+    assert.deepEqual(text.block, { type: 'text', text: 'answer' });
+    const finish = chunks.at(-1);
+    assert.deepEqual(finish.replayState.blocks.map((block) => block.type), ['reasoning', 'text']);
+    assert.deepEqual(finish.replayState.blocks[1].hostedBefore.map((item) => item.type),
+      ['custom_tool_call', 'code_interpreter_call']);
   });
 
   it('holds a later function call until a terminal hosted item fills the output index gap', async () => {

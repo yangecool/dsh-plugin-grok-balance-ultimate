@@ -209,11 +209,16 @@ test('collectCitations reads url_citation annotations and deduplicates', () => {
       ] }] },
       { content: 'not-blocks' },
       { content: [{ type: 'output_text', annotations: [{ type: 'url_citation', url: 'https://b.example/2' }] }] },
+      // The provider sometimes echoes the URL as the title; keep one copy.
+      { content: [{ type: 'output_text', annotations: [
+        { type: 'url_citation', url: 'https://c.example/3', title: ' https://c.example/3 ' },
+      ] }] },
     ],
   });
   assert.deepEqual(sources, [
     { url: 'https://a.example/1', title: 'A' },
     { url: 'https://b.example/2' },
+    { url: 'https://c.example/3' },
   ]);
   assert.deepEqual(collectCitations({}), []);
 });
