@@ -13,6 +13,8 @@ export const rt = {
   React: null,
   /** React.createElement shorthand. */
   h: null,
+  /** `react-dom` `createPortal`, for overlays the composer would otherwise contain. */
+  createPortal: null,
   /** The plugin's Client Cordis context, for optional services such as layout/modelDirectories. */
   ctx: null,
 };
@@ -24,6 +26,14 @@ export const rt = {
 export function bindReact(React) {
   rt.React = React;
   rt.h = React.createElement;
+}
+
+/**
+ * Bind `react-dom` so composer overlays can portal to `document.body`.
+ * @param reactDom - the browser module table's `react-dom`.
+ */
+export function bindDom(reactDom) {
+  rt.createPortal = typeof reactDom?.createPortal === 'function' ? reactDom.createPortal : null;
 }
 
 /**

@@ -14,7 +14,7 @@
  * The usage page is a sidebar destination only: the Settings nav keeps the
  * Models integration row and no duplicate usage section.
  */
-import { bindContext, bindReact } from './runtime.js';
+import { bindContext, bindDom, bindReact } from './runtime.js';
 import { setTranslate, state } from './state.js';
 import { coreDicts } from './dicts-core.js';
 import { CORE_CSS } from './ui.js';
@@ -123,6 +123,7 @@ window.__ModuleLoader__.load({
   id: PACKAGE_ID,
   factory(require) {
     bindReact(require('react'));
+    bindDom(require('react-dom'));
     return {
       inject: ['locale', 'slots'],
       apply,

@@ -5,6 +5,13 @@ All notable changes to this plugin are documented here. Version numbers follow
 
 ## [Unreleased]
 
+### Fixed
+
+- **Composer credit ring**: the popover is portaled to the document body. The
+  docked composer contains fixed descendants, so the inline panel was clipped
+  and its refresh action could not be used. The ring no longer shrinks away
+  when the model name is long.
+
 ### Added
 
 - **Encrypted reasoning replay**: a completed response records the provider's

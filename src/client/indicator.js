@@ -5,10 +5,11 @@
  * selector: one ring showing the REMAINING subscription credit (the ring's arc
  * is the remaining fraction of `creditUsagePercent`'s complement), a "Sign in"
  * chip while logged out, or a quiet warning dot when the credit cannot be
- * read. Clicking it opens a fixed-position popover rendered inline in the
- * trigger wrapper (never appended to `document.body`), anchored above the
- * trigger from its bounding rect and clamped to the viewport. Countdowns
- * re-render every 30 seconds.
+ * read. Clicking it opens a fixed-position popover portaled to
+ * `document.body`: the docked composer is a containing block (`will-change:
+ * transform`) and clips fixed descendants, so an inline popover never reaches
+ * the viewport coordinates it was measured against. Countdowns re-render
+ * every 30 seconds.
  *
  * The widget renders only for Grok-model sessions (provider gate via the
  * per-session model directory) and, while signed out, only when the config's
@@ -49,6 +50,19 @@ const POPOVER_MAX_HEIGHT = 520;
 /** @returns {import('react').ReactElement} element built through the bound runtime. */
 function h(...args) {
   return rt.h(...args);
+}
+
+/**
+ * Place one overlay on `document.body` so the composer cannot contain it.
+ * Without `react-dom` the node stays inline.
+ * @param node - overlay element, or null when closed.
+ * @returns the portaled node, the original node, or null.
+ */
+function portalToBody(node) {
+  if (node === null || node === undefined) return null;
+  const portal = rt.createPortal;
+  if (typeof portal !== 'function' || typeof document === 'undefined' || document.body == null) return node;
+  return portal(node, document.body);
 }
 
 /** Identity translate used only if a slot ever omits `t`; keeps render total. */
@@ -544,6 +558,7 @@ function samePosition(previous, next) {
  */
 function WidgetPopover({ t, snapshot, triggerRef, rootRef, onClose, locale }) {
   const React = rt.React;
+  const popoverRef = React.useRef(null);
   // Measured in a layout effect: during the first render the trigger ref is not
   // attached yet, and a render-time measurement would paint at the fallback
   // placement and jump once the observer fires.
@@ -592,7 +607,9 @@ function WidgetPopover({ t, snapshot, triggerRef, rootRef, onClose, locale }) {
     const handlePointerDown = (event) => {
       let inside = false;
       try {
-        inside = typeof rootRef?.current?.contains === 'function' && rootRef.current.contains(event.target);
+        const target = event.target;
+        inside = (typeof rootRef?.current?.contains === 'function' && rootRef.current.contains(target))
+          || (typeof popoverRef.current?.contains === 'function' && popoverRef.current.contains(target));
       } catch {
         inside = false;
       }
@@ -697,6 +714,7 @@ function WidgetPopover({ t, snapshot, triggerRef, rootRef, onClose, locale }) {
   if (position === null) return null;
   const style = position;
   return h('div', {
+    ref: popoverRef,
     className: 'grk-widget-popover',
     style,
     role: 'dialog',
@@ -820,14 +838,14 @@ export function ComposerIndicator({ t: translate, sessionId }) {
         event.preventDefault();
       },
     }, content),
-    open ? h(WidgetPopover, {
+    portalToBody(open ? h(WidgetPopover, {
       t,
       snapshot,
       triggerRef,
       rootRef,
       onClose: close,
       locale,
-    }) : null,
+    }) : null),
   );
 }
 
@@ -973,7 +991,7 @@ export const indicatorCss = `
 .grk-widget-root {
   display: inline-flex;
   align-items: center;
-  min-width: 0;
+  flex: none;
 }
 
 .grk-widget-trigger {
