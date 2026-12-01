@@ -6,7 +6,8 @@
  */
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
-import { mapGrokUsage, parseGrokSse, translateGrokResponses } from '../../../lib/host/llm/index.js';
+import { BlockAssembler } from '@deepseek-ai/dsh-llm';
+import { autoReviewDecisionStream, mapGrokUsage, parseGrokSse, translateGrokResponses } from '../../../lib/host/llm/index.js';
 
 async function* payloads(values) {
   for (const value of values) yield typeof value === 'string' ? value : JSON.stringify(value);
@@ -61,6 +62,30 @@ describe('Grok Responses usage mapping', () => {
       cacheReadTokens: 75,
       reasoningTokens: 6,
     });
+  });
+});
+
+describe('Grok auto-review decision stream', () => {
+  it('keeps reasoning and exactly one JSON text block', async () => {
+    async function* chunks() {
+      yield { type: 'block-start', index: 0, blockType: 'reasoning' };
+      yield { type: 'reasoning-delta', index: 0, text: 'ordinary local command' };
+      yield { type: 'block-end', index: 0, block: { type: 'reasoning', text: 'ordinary local command' } };
+      yield { type: 'block-start', index: 1, blockType: 'text' };
+      yield { type: 'text-delta', index: 1, text: 'The command only prints.' };
+      yield { type: 'block-end', index: 1, block: { type: 'text', text: 'The command only prints.' } };
+      yield { type: 'block-start', index: 2, blockType: 'tool-call' };
+      yield { type: 'block-end', index: 2, block: { type: 'tool-call', id: 'call_1', name: 'bash', arguments: '{}' } };
+      yield { type: 'block-start', index: 3, blockType: 'text' };
+      yield { type: 'text-delta', index: 3, text: '```json\n{"risk":"low","decision":"allow"}\n```' };
+      yield { type: 'block-end', index: 3, block: { type: 'text', text: '```json\n{"risk":"low","decision":"allow"}\n```' } };
+      yield { type: 'finish', reason: { kind: 'tool-calls' } };
+    }
+    const assembler = new BlockAssembler();
+    for await (const chunk of autoReviewDecisionStream(chunks())) assembler.push(chunk);
+    assert.deepEqual(assembler.blocks().map((block) => block.type), ['reasoning', 'text']);
+    assert.equal(assembler.blocks()[1].text, '{"risk":"low","decision":"allow"}');
+    assert.deepEqual(assembler.finish, { kind: 'stop' });
   });
 });
 

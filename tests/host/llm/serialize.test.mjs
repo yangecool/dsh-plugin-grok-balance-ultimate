@@ -102,7 +102,7 @@ describe('Grok Responses request serialization', () => {
     ]);
   });
 
-  it('keeps session-title requests text-only when hosted tools are owned', async () => {
+  it('keeps session-title and auto-review requests text-only when hosted tools are owned', async () => {
     const body = await serializeGrokRequest({
       provider: 'grok',
       model: 'grok-4.6',
@@ -112,6 +112,14 @@ describe('Grok Responses request serialization', () => {
     }, 'high', undefined, [{ wireName: 'web_search' }, { wireName: 'x_search' }]);
     assert.ok(!('tools' in body));
     assert.ok(!('prompt_cache_key' in body));
+    const review = await serializeGrokRequest({
+      provider: 'grok',
+      model: 'grok-4.6',
+      messages: [],
+      purpose: 'auto-review',
+      tools: [{ name: 'bash', description: 'run', parameters: { type: 'object', properties: {} } }],
+    }, 'high', undefined, [{ wireName: 'web_search' }, { wireName: 'code_interpreter' }]);
+    assert.ok(!('tools' in review));
   });
 
   it('honors per-model reasoning summary modes on the Responses wire', async () => {

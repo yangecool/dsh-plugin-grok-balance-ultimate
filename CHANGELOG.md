@@ -7,6 +7,9 @@ All notable changes to this plugin are documented here. Version numbers follow
 
 ### Fixed
 
+- **Auto review**: review requests no longer declare hosted or session tools, and
+  the answer is reduced to reasoning plus one JSON text block. A review can no
+  longer run the pending command or fail because Grok emitted extra blocks.
 - **Composer credit ring**: the popover is portaled to the document body. The
   docked composer contains fixed descendants, so the inline panel was clipped
   and its refresh action could not be used. The ring no longer shrinks away

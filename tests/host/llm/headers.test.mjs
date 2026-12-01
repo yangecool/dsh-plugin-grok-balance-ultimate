@@ -92,6 +92,7 @@ describe('Grok subscription header injection', () => {
     );
     await headersOf(adapter, { ...baseRequest, purpose: 'compaction' });
     await headersOf(adapter, { ...baseRequest, purpose: 'session-title' });
+    await headersOf(adapter, { ...baseRequest, purpose: 'auto-review' });
 
     assert.match(calls[0].init.headers['x-grok-req-id'], /^xai-compact-[0-9a-f-]{36}$/);
     assert.equal(calls[0].init.headers['x-grok-conv-id'], 'subscription-session');
@@ -99,6 +100,9 @@ describe('Grok subscription header injection', () => {
     assert.match(calls[1].init.headers['x-grok-conv-id'], /^title-refresh-[0-9a-f-]{36}$/);
     assert.match(calls[1].init.headers['x-grok-req-id'], /^xai-title-refresh-[0-9a-f-]{36}$/);
     assert.equal(calls[1].init.headers['x-grok-turn-idx'], undefined);
+    assert.match(calls[2].init.headers['x-grok-conv-id'], /^auto-review-[0-9a-f-]{36}$/);
+    assert.match(calls[2].init.headers['x-grok-req-id'], /^xai-auto-review-[0-9a-f-]{36}$/);
+    assert.equal(calls[2].init.headers['x-grok-turn-idx'], undefined);
   });
 
   it('honors the GROK_CLIENT_VERSION override', async () => {
