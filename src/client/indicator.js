@@ -858,32 +858,28 @@ export function ComposerIndicator({ t: translate, sessionId }) {
  */
 function triggerRing(percent) {
   const value = clampPercent(percent);
-  const radius = 9.25;
-  const circumference = 2 * Math.PI * radius;
   const fraction = value === null ? 0 : Math.min(100, Math.max(0, value)) / 100;
-  // MUI CircularProgressWithLabel pattern: the rounded percentage sits centered
-  // inside the ring; unknown credit keeps the glyph balanced with a dash.
+  // mBack-style stadium: a rounded outline whose arc length is the REMAINING
+  // fraction, with the percentage centered inside.
   const label = value === null ? '\u2013' : String(Math.round(value));
   const toneClass = value === null ? '' : value < 5 ? ' is-critical' : value < 20 ? ' is-warning' : '';
+  const pill = { x: 1.5, y: 1.5, width: 31, height: 15, rx: 7.5, ry: 7.5, pathLength: 100 };
   return h('svg', {
     className: `grk-widget-ring${toneClass}`,
-    viewBox: '0 0 24 24',
+    viewBox: '0 0 34 18',
     'aria-hidden': 'true',
     focusable: 'false',
   },
-  h('circle', { className: 'grk-widget-ring-track', cx: 12, cy: 12, r: radius }),
-  h('circle', {
+  h('rect', { ...pill, className: 'grk-widget-ring-track' }),
+  h('rect', {
+    ...pill,
     className: 'grk-widget-ring-arc',
-    cx: 12,
-    cy: 12,
-    r: radius,
-    transform: 'rotate(-90 12 12)',
-    strokeDasharray: `${(circumference * fraction).toFixed(2)} ${circumference.toFixed(2)}`,
+    strokeDasharray: `${(fraction * 100).toFixed(2)} 100`,
   }),
   h('text', {
     className: 'grk-widget-ring-text',
-    x: 12,
-    y: 12,
+    x: 17,
+    y: 9.5,
     textAnchor: 'middle',
     dominantBaseline: 'central',
   }, label));
@@ -1039,22 +1035,22 @@ export const indicatorCss = `
 
 .grk-widget-ring {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: 34px;
+  height: 18px;
 }
 
 .grk-widget-ring-track {
   fill: none;
   stroke: color-mix(in srgb, var(--dsw-alias-label-secondary) 26%, transparent);
-  stroke-width: 2.5px;
+  stroke-width: 2px;
 }
 
 .grk-widget-ring-arc {
   fill: none;
-  /* Data fill: --dsw-alias-brand-primary is the monochrome button color,
-     never a data hue. */
-  stroke: var(--dsw-alias-state-business-primary, var(--dsw-alias-link));
-  stroke-width: 2.5px;
+  /* Black stadium: label-primary is near-black on light themes and stays
+     legible on dark ones. */
+  stroke: var(--dsw-alias-label-primary);
+  stroke-width: 2px;
   stroke-linecap: round;
 }
 
