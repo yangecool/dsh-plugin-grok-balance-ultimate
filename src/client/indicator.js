@@ -269,7 +269,9 @@ function subscribePanelChange(onChange) {
  */
 function useProviderGate(sessionId) {
   const React = rt.React;
-  const [gate, setGate] = React.useState({ available: false, provider: null });
+  // `ready:false` means the first directory snapshot has not arrived yet: the
+  // ring stays unmounted so boot cannot flash both providers' rings at once.
+  const [gate, setGate] = React.useState({ available: false, ready: false, provider: null });
   React.useEffect(() => {
     let active = true;
     let unsubscribe = null;
@@ -297,7 +299,7 @@ function useProviderGate(sessionId) {
         } catch {
           provider = null;
         }
-        setGate({ available: true, provider });
+        setGate({ available: true, ready: true, provider });
       };
       try {
         read();
@@ -306,10 +308,10 @@ function useProviderGate(sessionId) {
           unsubscribe = typeof result === 'function' ? result : null;
         }
       } catch {
-        setGate({ available: false, provider: null });
+        setGate({ available: false, ready: true, provider: null });
       }
     } else {
-      setGate({ available: false, provider: null });
+      setGate({ available: false, ready: true, provider: null });
     }
     return () => {
       active = false;
@@ -329,10 +331,12 @@ function useProviderGate(sessionId) {
  * @returns {boolean} whether the widget may render for this session.
  */
 function providerAllowed(gate) {
-  // The widget is Grok-only: an unavailable directory service keeps the widget
-  // visible (a missing service must not hide an otherwise-working plugin), but
-  // a known non-grok provider hides it.
-  if (!isRecord(gate) || gate.available !== true) return true;
+  // The widget is Grok-only. Until the first snapshot arrives nothing renders,
+  // so a Qwen session never flashes a Grok ring first. An unavailable
+  // directory service keeps the widget visible: a missing service must not
+  // hide an otherwise-working plugin.
+  if (!isRecord(gate) || gate.ready !== true) return false;
+  if (gate.available !== true) return true;
   if (typeof gate.provider !== 'string' || gate.provider === '') return true;
   return gate.provider === 'grok';
 }
