@@ -100,7 +100,7 @@ function grokUpstream({ tokenResult } = {}) {
 }
 
 /** Build the real route table over fake I/O. */
-function harness({ fetchImpl, connection } = {}) {
+function harness({ fetchImpl } = {}) {
   const logger = { info() {}, warn() {}, debug() {} };
   const store = createStore({ logger, configPath: join(tempHome(), 'config.json'), authPath: join(tempHome(), 'auth.json') });
   const http = createHttp({ fetchImpl, logger });
@@ -114,7 +114,7 @@ function harness({ fetchImpl, connection } = {}) {
       return () => routes.delete(route.path);
     },
   };
-  const dispose = registerRoutes({ webServer, store, snapshot, connection, logger });
+  const dispose = registerRoutes({ webServer, store, snapshot, logger });
   return { routes, store, oauth, dispose, fetchImpl };
 }
 
@@ -148,13 +148,13 @@ function responseRecorder() {
 }
 
 /** Run one registered route and resolve its recorded response. */
-async function call(harnessRef, path, { method = 'GET', body, url } = {}) {
+async function call(harnessRef, path, { method = 'GET', body, url, peer = { principal: { kind: 'owner' } } } = {}) {
   const routePath = `${ROUTE_PREFIX}${path.split('?')[0]}`;
   const handler = harnessRef.routes.get(routePath);
   assert.ok(handler, `route ${path} is registered`);
   const request = jsonRequest(method, url ?? `${ROUTE_PREFIX}${path}`, body);
   const response = responseRecorder();
-  await handler(request, response);
+  await handler(request, response, peer);
   const recorded = await response.done;
   return { status: recorded.status, headers: recorded.headers, body: recorded.body };
 }
@@ -186,14 +186,13 @@ test('status reports the logged-out document', async () => {
   harnessRef.dispose();
 });
 
-test('routes answer 401 through the connection gate', async () => {
-  const harnessRef = harness({
-    fetchImpl: grokUpstream().fetchImpl,
-    connection: () => ({ requestRejection: () => 401 }),
+test('routes reject a non-owner peer', async () => {
+  const harnessRef = harness({ fetchImpl: grokUpstream().fetchImpl });
+  const result = await call(harnessRef, '/api/status', {
+    peer: { principal: { kind: 'viewer' } },
   });
-  const result = await call(harnessRef, '/api/status');
-  assert.equal(result.status, 401);
-  assert.equal(result.body, 'unauthorized\n');
+  assert.equal(result.status, 403);
+  assert.equal(result.body, 'forbidden\n');
   harnessRef.dispose();
 });
 
@@ -274,7 +273,7 @@ test('an oversized body answers 413 instead of resetting the connection', async 
   stream.method = 'POST';
   stream.url = routePath;
   const response = responseRecorder();
-  await handler(stream, response);
+  await handler(stream, response, { principal: { kind: 'owner' } });
   const recorded = await response.done;
   assert.equal(recorded.status, 413);
   harnessRef.dispose();

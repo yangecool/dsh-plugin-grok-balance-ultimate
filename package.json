@@ -38,14 +38,17 @@
     "test": "node --test tests/host/*.test.mjs tests/host/llm/*.test.mjs tests/client/*.test.mjs",
     "check": "node --check lib/index.js && node --check lib/client.js"
   },
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": ">=0.2.0-0 <0.4.0-0"
+  },
   "dependencies": {
-    "@deepseek-ai/cordis": "^4.1.0",
-    "@deepseek-ai/dsh-attachment": "^0.2.2-rc.3",
-    "@deepseek-ai/dsh-credentials": "^0.2.2-rc.3",
-    "@deepseek-ai/dsh-launch-environment": "^0.2.2-rc.3",
-    "@deepseek-ai/dsh-llm": "^0.2.2-rc.3",
-    "@deepseek-ai/dsh-settings": "^0.2.2-rc.3",
-    "@deepseek-ai/dsh-timeout": "^0.2.2-rc.3",
+    "@deepseek-ai/cordis": "^4.2.0",
+    "@deepseek-ai/dsh-attachment": "^0.3.0-rc.1",
+    "@deepseek-ai/dsh-credentials": "^0.3.0-rc.1",
+    "@deepseek-ai/dsh-launch-environment": "^0.3.0-rc.1",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.1",
+    "@deepseek-ai/dsh-timeout": "^0.3.0-rc.1",
     "@deepseek-ai/schemastery": "^3.19.0",
     "eventsource-parser": "^3.1.0",
     "undici": "^8.12.4"
