@@ -262,10 +262,12 @@ function subscribePanelChange(onChange) {
 
 /**
  * Track the current session's provider through the model directory service.
- * `available:false` means the service or session scope is unavailable, in which
- * case the provider gate must let the widget render.
+ * `available:false` means the service itself is unavailable, in which case the
+ * provider gate must let the widget render. With the service present but its
+ * directory not yet resolved the gate stays waiting, so a non-Grok session
+ * never shows the widget while the first snapshot is still pending.
  * @param sessionId - branded session id from the slot props.
- * @returns {{available: boolean, provider: string|null}} provider gate state.
+ * @returns {{available: boolean, ready: boolean, provider: string|null}} provider gate state.
  */
 function useProviderGate(sessionId) {
   const React = rt.React;
@@ -276,15 +278,23 @@ function useProviderGate(sessionId) {
     let active = true;
     let unsubscribe = null;
     let store = null;
+    let service = null;
     try {
       const ctx = rt.ctx;
       const models = ctx !== null && typeof ctx?.get === 'function' ? ctx.get('modelDirectories') : undefined;
-      const directory = isRecord(models) && typeof models.directoryFor === 'function' && sessionId !== undefined
-        ? models.directoryFor(sessionId)
+      service = isRecord(models) && typeof models.directoryFor === 'function' ? models : null;
+      const directory = service !== null && sessionId !== undefined
+        ? service.directoryFor(sessionId)
         : null;
       store = isRecord(directory) && isRecord(directory.store) ? directory.store : null;
     } catch {
       store = null;
+    }
+    if (service === null) {
+      // No directory service at all: a missing service must not hide an
+      // otherwise-working plugin, so the widget stays available.
+      setGate({ available: false, ready: true, provider: null });
+      return undefined;
     }
     if (store !== null && typeof store.getSnapshot === 'function') {
       const read = () => {
@@ -308,10 +318,12 @@ function useProviderGate(sessionId) {
           unsubscribe = typeof result === 'function' ? result : null;
         }
       } catch {
-        setGate({ available: false, ready: true, provider: null });
+        // The service exists but its store rejected this session: keep the
+        // gate waiting instead of showing a widget we cannot attribute.
+        setGate({ available: true, ready: true, provider: null });
       }
     } else {
-      setGate({ available: false, ready: true, provider: null });
+      setGate({ available: true, ready: true, provider: null });
     }
     return () => {
       active = false;
@@ -328,16 +340,16 @@ function useProviderGate(sessionId) {
 
 /**
  * Apply the Grok provider gate to the live provider.
+ * @param gate - provider gate state from {@link useProviderGate}.
  * @returns {boolean} whether the widget may render for this session.
  */
-function providerAllowed(gate) {
-  // The widget is Grok-only. Until the first snapshot arrives nothing renders,
-  // so a Qwen session never flashes a Grok ring first. An unavailable
-  // directory service keeps the widget visible: a missing service must not
-  // hide an otherwise-working plugin.
+export function providerAllowed(gate) {
+  // The widget is Grok-only. Until the first snapshot resolves the provider
+  // nothing renders, so a session that never uses Grok cannot flash the
+  // widget's loading state on boot. Only a missing directory service keeps
+  // the widget visible: that must not hide an otherwise-working plugin.
   if (!isRecord(gate) || gate.ready !== true) return false;
   if (gate.available !== true) return true;
-  if (typeof gate.provider !== 'string' || gate.provider === '') return true;
   return gate.provider === 'grok';
 }
 
