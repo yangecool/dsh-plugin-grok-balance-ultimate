@@ -18,6 +18,7 @@ import { bindContext, bindDom, bindReact } from './runtime.js';
 import { setTranslate, state } from './state.js';
 import { coreDicts } from './dicts-core.js';
 import { CORE_CSS } from './ui.js';
+import { selectorCss } from './selector-css.js';
 import { GrokUsagePage, PanelIcon, pageCss, pageDicts } from './page.js';
 import { ComposerIndicator, indicatorCss, indicatorDicts } from './indicator.js';
 import {
@@ -52,7 +53,7 @@ function insertStyles() {
   const tag = document.createElement('style');
   tag.id = STYLE_TAG_ID;
   tag.dataset.plugin = PACKAGE_ID;
-  tag.textContent = `${CORE_CSS}\n${pageCss}\n${indicatorCss}\n${modelsRowCss}`;
+  tag.textContent = `${CORE_CSS}\n${pageCss}\n${indicatorCss}\n${selectorCss}\n${modelsRowCss}`;
   document.head.appendChild(tag);
   return () => {
     tag.remove();

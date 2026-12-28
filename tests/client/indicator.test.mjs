@@ -1,5 +1,5 @@
 /**
- * Provider-gate behavior for the composer widget.
+ * Provider gate and compact model selector for the composer widget.
  *
  * The gate decides whether the Grok credit widget may mount in a conversation.
  * It must stay closed until the session's provider is resolved, so a session
@@ -7,6 +7,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { GROK_MARK } from '../../src/client/icons.js';
+import { selectorCss } from '../../src/client/selector-css.js';
 import { providerAllowed } from '../../src/client/indicator.js';
 
 test('provider gate waits for the first directory snapshot', () => {
@@ -28,4 +30,12 @@ test('provider gate renders only for the grok provider', () => {
 
 test('a missing directory service keeps the widget available', () => {
   assert.equal(providerAllowed({ ready: true, available: false, provider: null }), true);
+});
+
+test('the compact Grok mark follows the selected provider and DSH compact state', () => {
+  const rule = selectorCss.split('}').find(block => block.includes('data:image/svg+xml,'));
+  assert.ok(rule);
+  assert.ok(rule.includes('[data-provider-id="grok"]'));
+  assert.ok(rule.includes('var(--dsh-composer-model-icon-display, none)'));
+  assert.ok(rule.includes(encodeURIComponent(GROK_MARK)));
 });

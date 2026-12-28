@@ -3,6 +3,14 @@
 All notable changes to this plugin are documented here. Version numbers follow
 [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Group the Grok model selector and credit ring in a single pill with separate
+  touch targets. The compact selector uses the Grok mark. Reasoning effort and
+  menu controls adapt to the light and dark themes.
+
 ## [0.2.1] - 2026-12-28
 
 ### Changed

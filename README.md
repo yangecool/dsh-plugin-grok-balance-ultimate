@@ -17,9 +17,9 @@ subscription, and chat with Grok models — no API key pasted anywhere.
   reset countdown, elapsed time, and local Token totals. Choose 7 or 14
   days to see input, cache hits, output and request counts. Expand
   **Settings → Billing and top-ups** for prepaid balance and USD history.
-- **Composer credit ring**: one compact ring on the conversation composer
-  shows the remaining credit for Grok-model sessions; the popover adds the
-  period countdown, local Token count, and links to the page and the SuperGrok console.
+- **Grok model selector** shares a theme-aware pill with the credit ring.
+  Tap the ring for the reset countdown, local Token count and SuperGrok console.
+  On narrow screens, tap the Grok icon to open the model picker.
 - **Grok models** appear under **Grok Build → Settings → Chat models**
   and on the Grok provider card in **Settings → Models**. **Refresh models**
   checks the signed-in account immediately and updates the DSH picker.
@@ -180,7 +180,7 @@ Grok 订阅集成插件（DeepSeek Harness Web GUI）：用 xAI 账号 OAuth 登
 
 - **OAuth 登录**：走 xAI 设备码流程（`auth.x.ai`），点击「登录 Grok」、在浏览器标签页确认即可。登录写入 grok-build 兼容的 `~/.grok/auth.json`（插件只占一个 scope，其它 scope 原样保留），原生 Grok CLI 与本插件共享同一会话。
 - **用量页**展示套餐剩余额度、重置倒计时、时间进度和今日 Token，可切换近 7 天或 14 天，查看输入、缓存命中、输出和请求次数。预付余额、美元账单和自动充值在「设置 → 账单与充值」中展开。
-- **输入框额度环**显示 Grok 模型会话的套餐剩余额度。浮窗补充重置倒计时、今日 Token 和控制台入口。
+- **输入框模型栏**将 Grok 模型和剩余额度放在同一个随主题切换的灰色胶囊内。点额度环可查看重置倒计时、今日 Token 和控制台入口。空间不足时，点 Grok 图标可切换模型。
 - **对话模型**可在「Grok Build → 设置」或「设置 → 模型 → Grok」查看。点击「刷新模型」立即查询当前账号的模型并更新 DSH 选择器，不发起对话，也不会切换正在使用的模型。浏览器首次成功获取列表后记住已有型号，后续新增型号置顶显示，点击「全部已读」可清除标记。
 - **模型能力**优先采用接口提供的上下文窗口、输出上限、图片输入和推理档位，缺失字段沿用已有默认值。模型目录按凭据缓存五分钟，刷新失败时保留上次结果。DSH 选择器保留内置型号作为后备。若已显式设置非空的 `providers.grok.models`，则只使用该配置。
 - **订阅联网搜索**会向 DSH 注册 Grok 搜索服务。切换到其他模型后，它会让出搜索，具体服务由 DSH 按配置选择。Grok 对话另有独立的内置网页搜索开关，开启时同名工具只发送一次，关闭后保留 DSH 提供的搜索函数。
