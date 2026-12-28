@@ -4,8 +4,8 @@
  *
  * The bundle is an IIFE that registers one lazy factory through
  * `window.__ModuleLoader__.load`; React arrives later through the factory's
- * `require('react')`. The artifact is committed because installed profiles run
- * it directly and never build this package.
+ * `require('react')`. The prepack hook builds this file for installed profiles.
+ * Commit the rebuilt bundle so tagged source installs also include the UI.
  */
 import { build } from 'esbuild';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';

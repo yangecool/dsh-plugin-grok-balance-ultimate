@@ -25,7 +25,7 @@
 import { rt } from './runtime.js';
 import { state } from './state.js';
 import { useLocalized, useNow, useSnapshot } from './hooks.js';
-import { countdown, formatPercent, formatRelative, formatUsd } from './format.js';
+import { countdown, formatPercent, formatRelative, formatNumber } from './format.js';
 import { Bar, Button, EmptyState, Icon, IconButton, Notice, Spinner } from './ui.js';
 import { SUPERGROK_URL } from './page-links.js';
 
@@ -426,7 +426,7 @@ function StatCell({ label, value }) {
 
 /**
  * Credit section of the popover: the remaining-percentage headline with its
- * bar, the current period with its reset countdown, and the prepaid balance.
+ * bar, the current period with its reset countdown, and local tokens today.
  * @returns {import('react').ReactElement} the credit section.
  */
 function CreditSection({ t, locale, overview, now }) {
@@ -437,7 +437,7 @@ function CreditSection({ t, locale, overview, now }) {
     );
   }
   const remaining = remainingPercentOf(overview);
-  const prepaid = finiteNumber(billing.prepaidBalanceUsd);
+  const today = overview.localUsage?.at(-1);
   const periodEnd = toMs(billing.currentPeriod?.end);
   const cells = [
     h(StatCell, {
@@ -453,11 +453,11 @@ function CreditSection({ t, locale, overview, now }) {
       value: periodEnd > now ? countdown(periodEnd, t, now) : t('time.resetDue'),
     }));
   }
-  if (prepaid !== null) {
+  if (Number.isFinite(today?.input) && Number.isFinite(today?.output)) {
     cells.push(h(StatCell, {
-      key: 'prepaid',
-      label: t('widget.credit.prepaid'),
-      value: formatUsd(prepaid, locale),
+      key: 'today',
+      label: t('page.today'),
+      value: formatNumber(today.input + today.output, locale),
     }));
   }
   return h('div', { className: 'grk-widget-section' },
@@ -941,7 +941,6 @@ export const indicatorDicts = {
     'widget.credit.remainingCaption': '当前周期剩余订阅额度',
     'widget.credit.barLabel': '剩余 {percent}',
     'widget.credit.resets': '周期重置',
-    'widget.credit.prepaid': '预付费余额',
     'widget.credit.none': '暂无额度数据',
     'widget.value.dash': '--',
     'widget.value.underOnePercent': '<1%',
@@ -980,7 +979,6 @@ export const indicatorDicts = {
     'widget.credit.remainingCaption': 'Subscription credit left this period',
     'widget.credit.barLabel': '{percent} left',
     'widget.credit.resets': 'Period resets',
-    'widget.credit.prepaid': 'Prepaid balance',
     'widget.credit.none': 'No credit data',
     'widget.value.dash': '--',
     'widget.value.underOnePercent': '<1%',

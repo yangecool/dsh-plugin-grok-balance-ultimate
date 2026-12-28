@@ -58,7 +58,8 @@ describe('createLlmModule registration wiring', () => {
   it('streams a full call through the registered route', async () => {
     const ctx = await llmContext();
     try {
-      const { fetch, calls } = recordingFetch(sseResponse(completedText('hello from grok')));
+      const { fetch, calls } = recordingFetch((url) => url.endsWith('/models')
+        ? Response.json({ data: [] }) : sseResponse(completedText('hello from grok')));
       const mod = createLlmModule({
         oauth: { resolveAccessToken: async () => 'subscription-access' },
         fetch,
@@ -73,8 +74,9 @@ describe('createLlmModule registration wiring', () => {
         sessionId: 'sess-module',
       })) chunks.push(chunk);
 
-      assert.equal(calls[0].url, 'https://cli-chat-proxy.grok.com/v1/responses');
-      assert.equal(calls[0].init.headers.authorization, 'Bearer subscription-access');
+      assert.equal(calls[0].url, 'https://cli-chat-proxy.grok.com/v1/models');
+      assert.equal(calls[1].url, 'https://cli-chat-proxy.grok.com/v1/responses');
+      assert.equal(calls[1].init.headers.authorization, 'Bearer subscription-access');
       assert.ok(chunks.some((chunk) => chunk.type === 'block-end' && chunk.block?.text === 'hello from grok'));
       assert.equal(chunks.at(-1).type, 'finish');
     } finally {
@@ -205,4 +207,57 @@ describe('createLlmModule registration wiring', () => {
       await ctx.fiber.dispose();
     }
   });
+});
+
+it('manual refresh bypasses TTL, notifies DSH, and feeds the same live model into discovery and streaming', async () => {
+  const ctx = await llmContext();
+  try {
+    const events = [];
+    ctx.on('llm/models-updated', provider => events.push(provider));
+    let loads = 0;
+    const { fetch, calls } = recordingFetch(url => {
+      if (!url.endsWith('/models')) return sseResponse(completedText('new model'));
+      if (++loads === 1) return Response.json({ data: [{ id: 'grok-4.6' }] });
+      if (loads > 2) return new Response('', { status: 503 });
+      return Response.json({ data: [
+        { id: 'grok-4.6' },
+        { id: 'fixture', model: 'fixture-on-wire', contextWindow: 120000, max_output_tokens: 6400,
+          reasoningEfforts: ['medium'], extraHeaders: { private: 'ignored' } },
+      ] });
+    });
+    const mod = createLlmModule({
+      oauth: { resolveAccessToken: async () => 'token' }, fetch,
+      readLogin: () => ({ userId: 'user1', accessToken: 'token' }),
+    });
+    mod.apply(ctx, Config({ providers: { grok: { authMode: 'grok-subscription' } } }));
+    const llm = ctx.get('llm');
+    const first = await mod.modelCatalog();
+    assert.equal(first.models.length, 1);
+    assert.equal(calls[0].init.headers['x-userid'], 'user1');
+    assert.equal((await mod.modelCatalog()).status, 'live');
+    assert.equal(loads, 1);
+    const fresh = await mod.modelCatalog({ force: true });
+    assert.equal(fresh.models.length, 2);
+    assert.equal(fresh.models[1].defaultEffort, 'medium');
+    assert.doesNotMatch(JSON.stringify(fresh), /ignored|fixture-on-wire|token|user1/);
+    assert.deepEqual(events, ['grok']);
+    assert.equal((await llm.listModels('grok')).at(-1).id, 'fixture');
+    const discovered = await llm.discoverModels('llm-grok', { provider: 'grok' });
+    assert.equal(discovered.at(-1).maxTokens, 6400);
+    assert.equal((await llm.resolveModelInfo('grok', 'fixture')).context.contextWindow, 120000);
+    const chunks = await Array.fromAsync(llm.stream({
+      provider: 'grok', model: 'fixture', messages: [userMessage('hi')], sessionId: 'test',
+    }));
+    assert.equal(chunks.at(-1).type, 'finish');
+    const body = JSON.parse(calls.at(-1).init.body);
+    assert.equal(body.reasoning.effort, 'medium');
+    assert.equal(body.model, 'fixture-on-wire');
+    assert.equal(loads, 2);
+    const stale = await mod.modelCatalog({ force: true });
+    assert.equal(stale.status, 'stale');
+    assert.deepEqual(stale.models, fresh.models);
+    assert.deepEqual(events, ['grok']);
+  } finally {
+    await ctx.fiber.dispose();
+  }
 });

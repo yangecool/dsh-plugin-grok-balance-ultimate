@@ -1,6 +1,6 @@
 /**
  * Signed-in sections of the dedicated Grok usage page: the device-code login
- * card, the account/subscription card, the credit-usage card, the usage
+ * card, the account/subscription card, the billing details, the usage
  * history table, and the auto-top-up rule card.
  *
  * Each section owns only presentation state (inline confirm, copy outcome);
@@ -9,7 +9,7 @@
  */
 import { rt } from './runtime.js';
 import { state } from './state.js';
-import { Badge, Bar, Button, Card, EmptyState, Icon, KeyValue, Notice, Spinner } from './ui.js';
+import { Badge, Bar, Button, Card, Icon, KeyValue, Notice, Spinner } from './ui.js';
 import {
   formatCountdown,
   formatDateTime,
@@ -20,50 +20,13 @@ import {
   periodTypeLabel,
   tierLabel,
 } from './page-format.js';
-import { cls, errorTextOf, isNumber, remainingPercentOf, toMs } from './page-helpers.js';
+import { errorTextOf, isNumber, toMs } from './page-helpers.js';
 import { openExternal, SUPERGROK_URL } from './page-links.js';
 
 /** Element factory routed through the runtime binding. */
 function el(type, props, ...children) {
   const h = rt.h;
   return typeof h === 'function' ? h(type, props, ...children) : null;
-}
-
-/**
- * One SVG progress ring. The arc is the USED credit fraction; the centered
- * label is the REMAINING percentage, so a fuller ring means less credit left.
- * @param props - `usedPercent` (0..100 or null), `remainingText`, `label` (a11y).
- * @returns the ring element.
- */
-export function CreditRing(props) {
-  const { usedPercent, remainingText, label } = props ?? {};
-  const used = isNumber(usedPercent) ? Math.min(100, Math.max(0, usedPercent)) : null;
-  const radius = 52;
-  const circumference = 2 * Math.PI * radius;
-  const fraction = used === null ? 0 : used / 100;
-  const toneClass = used === null ? '' : used >= 95 ? ' is-critical' : used >= 80 ? ' is-warning' : '';
-  return el('svg', {
-    className: cls('grk-page-ring', toneClass),
-    viewBox: '0 0 128 128',
-    role: 'img',
-    'aria-label': label,
-  },
-  el('circle', { className: 'grk-page-ring-track', cx: 64, cy: 64, r: radius }),
-  el('circle', {
-    className: 'grk-page-ring-arc',
-    cx: 64,
-    cy: 64,
-    r: radius,
-    transform: 'rotate(-90 64 64)',
-    strokeDasharray: `${(circumference * fraction).toFixed(2)} ${circumference.toFixed(2)}`,
-  }),
-  el('text', {
-    className: 'grk-page-ring-value',
-    x: 64,
-    y: 64,
-    textAnchor: 'middle',
-    dominantBaseline: 'central',
-  }, remainingText));
 }
 
 /**
@@ -316,94 +279,8 @@ export function AccountCard(props) {
   }, el('div', { className: 'grk-page-stack' }, body));
 }
 
-/**
- * Credit usage card: one ring for `creditUsagePercent` (used) with the
- * remaining percentage beside it, the prepaid balance, and the billing badges.
- * @param props - `t`, `locale`, `now`, `billing`.
- * @returns the card element, or an empty state when billing failed.
- */
-export function UsageCard(props) {
-  const { t, locale, now, billing } = props ?? {};
-  if (billing === null || typeof billing !== 'object') {
-    return el(Card, { className: 'grk-page-card', title: t('page.usageTitle') },
-      el(EmptyState, {
-        icon: 'gauge',
-        title: t('page.usageUnavailable'),
-        body: t('page.usageUnavailableBody'),
-      }));
-  }
-  if (billing.error != null) {
-    return el(Card, { className: 'grk-page-card', title: t('page.usageTitle') },
-      el(EmptyState, {
-        icon: 'gauge',
-        title: t('page.usageUnavailable'),
-        body: errorTextOf(billing.error, t),
-      }));
-  }
-  const usedPercent = isNumber(billing.creditUsagePercent) ? billing.creditUsagePercent : null;
-  const remainingPercent = remainingPercentOf(billing);
-  const prepaid = isNumber(billing.prepaidBalanceUsd) ? billing.prepaidBalanceUsd : null;
-  const periodEnd = toMs(billing.currentPeriod?.end);
-
-  const badges = [];
-  if (billing.onDemandEnabled === true) badges.push(el(Badge, { key: 'ondemand', tone: 'neutral' }, t('page.usageOnDemand')));
-  if (billing.isUnifiedBillingUser === true) badges.push(el(Badge, { key: 'unified', tone: 'neutral' }, t('page.usageUnifiedBilling')));
-
-  const facts = [];
-  facts.push(el('div', { key: 'used', className: 'grk-page-usage-fact' },
-    el('span', { className: 'grk-page-usage-fact-label' }, t('page.usageUsed')),
-    el('span', {
-      className: cls('grk-page-usage-fact-value', usedPercent !== null && usedPercent >= 95
-        ? 'is-critical'
-        : usedPercent !== null && usedPercent >= 80 ? 'is-warning' : null),
-    }, formatPercentValue(usedPercent, locale))));
-  if (prepaid !== null) {
-    facts.push(el('div', { key: 'prepaid', className: 'grk-page-usage-fact' },
-      el('span', { className: 'grk-page-usage-fact-label' }, t('page.usagePrepaid')),
-      el('span', { className: 'grk-page-usage-fact-value' }, formatUsd(prepaid, locale))));
-  }
-  if (periodEnd !== null && periodEnd > now) {
-    facts.push(el('div', { key: 'reset', className: 'grk-page-usage-fact' },
-      el('span', { className: 'grk-page-usage-fact-label' }, t('page.usageResetsIn')),
-      el('span', { className: 'grk-page-usage-fact-value' }, formatCountdown(periodEnd - now, t))));
-  }
-
-  return el(Card, {
-    className: 'grk-page-card',
-    title: t('page.usageTitle'),
-    actions: badges.length > 0 ? el('span', { className: 'grk-page-inline' }, badges) : null,
-  }, el('div', { className: 'grk-page-usage' },
-    el(CreditRing, {
-      usedPercent,
-      remainingText: formatPercentValue(remainingPercent, locale),
-      label: t('page.usageRingLabel', {
-        used: formatPercentValue(usedPercent, locale),
-        remaining: formatPercentValue(remainingPercent, locale),
-      }),
-    }),
-    el('div', { className: 'grk-page-usage-side' }, facts)));
-}
-
-/**
- * Usage history card: the billing per-cycle USD table.
- * @param props - `t`, `locale`, `billing`.
- * @returns the card element.
- */
-export function HistoryCard(props) {
-  const { t, locale, billing } = props ?? {};
-  const history = billing !== null && typeof billing === 'object' && Array.isArray(billing.history)
-    ? billing.history.filter((entry) => entry !== null && typeof entry === 'object')
-    : [];
-  if (history.length === 0) {
-    return el(Card, { className: 'grk-page-card', title: t('page.historyTitle') },
-      el(EmptyState, {
-        icon: 'chart',
-        title: t('page.historyEmpty'),
-        body: t('page.historyEmptyBody'),
-      }));
-  }
-  return el(Card, { className: 'grk-page-card', title: t('page.historyTitle') },
-    el('div', { className: 'grk-page-history grk-scroll' },
+export function HistoryTable({ t, locale, history }) {
+  return el('div', { className: 'grk-page-history grk-scroll' },
       el('table', { className: 'grk-page-history-table' },
         el('thead', null,
           el('tr', null,
@@ -417,7 +294,7 @@ export function HistoryCard(props) {
               typeof entry.billingCycle === 'string' && entry.billingCycle !== '' ? entry.billingCycle : '—'),
             el('td', null, formatUsd(entry.includedUsedUsd, locale)),
             el('td', null, formatUsd(entry.onDemandUsedUsd, locale)),
-            el('td', { className: 'grk-page-history-total' }, formatUsd(entry.totalUsedUsd, locale))))))));
+            el('td', { className: 'grk-page-history-total' }, formatUsd(entry.totalUsedUsd, locale)))))));
 }
 
 /**
@@ -427,7 +304,7 @@ export function HistoryCard(props) {
  */
 export function TopupCard(props) {
   const { t, locale, topup } = props ?? {};
-  if (topup === null || topup === undefined || typeof topup !== 'object') {
+  if (topup === null || topup === undefined || typeof topup !== 'object' || topup.error) {
     return null;
   }
   const rows = [
@@ -456,4 +333,26 @@ export function TopupCard(props) {
         size: 'sm',
         onClick: () => openExternal(SUPERGROK_URL),
       }, el(Icon, { name: 'external', size: 14 }), t('page.openConsole')))));
+}
+
+/** Billing is secondary to the subscription and never part of the Token chart. */
+export function BillingDetails({ t, locale, billing, topup }) {
+  const rows = [
+    ['page.usagePrepaid', billing?.prepaidBalanceUsd],
+    ['page.spend', billing?.onDemandUsedUsd],
+    ['page.cap', billing?.onDemandCapUsd],
+  ].filter(([, value]) => isNumber(value)).map(([key, value]) => ({
+    label: t(key), value: formatUsd(value, locale),
+  }));
+  if (typeof billing?.onDemandEnabled === 'boolean') {
+    rows.push({ label: t('page.usageOnDemand'), value: t(billing.onDemandEnabled ? 'page.topupOn' : 'page.topupOff') });
+  }
+  const history = Array.isArray(billing?.history) ? billing.history.filter(Boolean) : [];
+  if (!rows.length && !history.length && !topup) return null;
+  return el('details', { className: 'grk-panel grk-details grk-bill' },
+    el('summary', null, t('page.bill'), el(Icon, { name: 'chevronDown', size: 16 })),
+    el('div', { className: 'grk-page-stack' },
+      rows.length > 0 && el(KeyValue, { rows }),
+      history.length > 0 && el(HistoryTable, { t, locale, history }),
+      el(TopupCard, { t, locale, topup })));
 }

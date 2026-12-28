@@ -253,6 +253,8 @@ test('the search provider serves, owns the grok route, and maps failures', async
   assert.equal(requestBody.store, false);
   assert.equal(call.init.headers.authorization, 'Bearer access-token');
 
+  fetcher.respond(RESPONSES_URL, () => Response.json({ code: 'subscription:free-usage-exhausted' }, { status: 429 }));
+  await assert.rejects(() => provider.search({ query: 'again' }), (error) => error.code === 'free_usage_exhausted');
   fetcher.respond(RESPONSES_URL, () => Response.json({}, { status: 429 }));
   await assert.rejects(() => provider.search({ query: 'again' }), (error) => error.code === 'rate_limited');
   fetcher.respond(RESPONSES_URL, () => Response.json({ output: [] }));
@@ -284,6 +286,12 @@ test('the search provider serves, owns the grok route, and maps failures', async
     store: loginStore(),
     now: () => NOW,
   });
+  let session = 'grok';
+  const grok = routed.provider({ sessionRoute: () => session });
+  for (const route of ['grok', 'qwenai-cloud-cn', 'deepseek-account', 'zai-coding-cn', 'grok']) {
+    session = route;
+    assert.equal(grok.available(), session === 'grok');
+  }
   assert.equal(routed.provider({ sessionRoute: () => 'zai-coding-cn' }).available(), false);
   assert.equal(routed.provider({ sessionRoute: () => 'grok' }).available(), true);
   assert.equal(routed.provider({ sessionRoute: () => undefined }).available(), true);
@@ -311,4 +319,38 @@ test('the search model is read per request so a settings save applies immediatel
   model = 'grok-4.5';
   await provider.search({ query: 'second' });
   assert.equal(JSON.parse(fetcher.calls[1].init.body).model, 'grok-4.5');
+});
+
+test('Grok credits distinguish zero cents, missing data, and structured billing cycles', () => {
+  const billing = normalizeBilling({ config: {
+    creditUsagePercent: 0, used: { val: 33 }, monthlyLimit: { val: 100 },
+    prepaidBalance: {}, onDemandUsed: { val: 134 }, onDemandCap: { val: 1000 },
+    history: [
+      { billingCycle: { year: 2026, month: 3 }, includedUsed: {}, totalUsed: {} },
+      { billingCycle: { year: 2026, month: 13 }, onDemandUsed: { val: null } },
+    ],
+  } });
+  assert.equal(billing.creditUsagePercent, 0);
+  assert.equal(billing.prepaidBalanceUsd, 0);
+  assert.equal(billing.onDemandUsedUsd, 1.34);
+  assert.equal(billing.onDemandCapUsd, 10);
+  assert.equal(billing.onDemandEnabled, null);
+  assert.deepEqual(billing.history[0], {
+    billingCycle: '2026-03', includedUsedUsd: 0, totalUsedUsd: 0, onDemandUsedUsd: null,
+  });
+  assert.equal(billing.history[1].billingCycle, null);
+  assert.equal(billing.history[1].onDemandUsedUsd, null);
+});
+
+test('legacy usage requires both amounts and a positive budget, modern fields win', () => {
+  const config = { monthlyLimit: { val: 120 }, used: { val: 30 },
+    billingPeriodStart: '2026-03-01T00:00:00Z', billingPeriodEnd: '2026-04-01T00:00:00Z' };
+  const legacy = normalizeBilling({ config });
+  assert.equal(legacy.creditUsagePercent, 25);
+  assert.equal(legacy.currentPeriod.start, Date.parse(config.billingPeriodStart));
+  assert.equal(legacy.currentPeriod.end, Date.parse(config.billingPeriodEnd));
+  assert.equal(normalizeBilling({ config: { ...config, monthlyLimit: {} } }).creditUsagePercent, null);
+  assert.equal(normalizeBilling({ config: { ...config, used: null } }).creditUsagePercent, null);
+  const start = '2026-03-24T00:00:00Z';
+  assert.equal(normalizeBilling({ config: { ...config, currentPeriod: { start } } }).currentPeriod.start, Date.parse(start));
 });

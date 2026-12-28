@@ -54,9 +54,9 @@ describe('Grok subscription header injection', () => {
     assert.equal(headers['x-xai-token-auth'], 'xai-grok-cli');
     assert.equal(headers['x-authenticateresponse'], 'authenticate-response');
     assert.equal(headers['x-grok-client-identifier'], 'grok-shell');
-    assert.equal(headers['x-grok-client-version'], '1.0.45');
+    assert.equal(headers['x-grok-client-version'], '1.0.116');
     assert.equal(headers['x-grok-client-mode'], 'interactive');
-    assert.match(headers['user-agent'], /^grok-shell\/1\.0\.45 \(.+; .+\)$/);
+    assert.match(headers['user-agent'], /^grok-shell\/1\.0\.116 \(.+; .+\)$/);
     assert.equal(headers['x-grok-conv-id'], 'subscription-session');
     assert.equal(headers['x-grok-session-id'], 'subscription-session');
     assert.equal(headers['x-grok-agent-id'], '6adb6dc4-cb5b-5f91-ae7e-cb1bcac89e61');

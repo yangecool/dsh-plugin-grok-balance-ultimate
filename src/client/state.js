@@ -380,6 +380,7 @@ export function refreshOverview(options) {
       if (data === null || typeof data !== 'object') return null;
       set({
         overview: data,
+        ...(data.login ? { login: loginFromStatus(data.login) } : {}),
         lastUpdated: toMs(data.generatedAt) ?? Date.now(),
       });
       const hostError = data.error;
@@ -561,6 +562,11 @@ export function saveConfig(patch) {
       setLoading('config', false);
     }
   });
+}
+
+/** List Grok chat models or bypass the host TTL. */
+export function fetchModels(force = false) {
+  return request('/models', { query: force ? { refresh: '1' } : undefined });
 }
 
 /** Clear the shared error notice. */

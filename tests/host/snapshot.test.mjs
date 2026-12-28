@@ -167,3 +167,54 @@ test('login and logout delegate to the OAuth controller and invalidate caches', 
   const after = await snapshot.overview();
   assert.equal(after.error.code, 'login_required');
 });
+
+test('native CLI account and principal changes bypass the TTL and last-good fallback', async () => {
+  const store = loginStore();
+  let offline = false;
+  const { upstream, calls } = createUpstreamDouble({
+    user: async () => {
+      if (offline) throw new Error('offline');
+      return { userId: store.readLogin().userId };
+    },
+    billing: async () => {
+      if (offline) throw new Error('offline');
+      return { creditUsagePercent: store.readLogin().userId === 'user-1' ? 15 : 75 };
+    },
+  });
+  const snapshot = createSnapshot({ store, oauth: oauthDouble(), upstream, now: () => NOW });
+  assert.equal((await snapshot.overview()).billing.creditUsagePercent, 15);
+  store.writeLoginRecord({ ...store.readLogin(), userId: 'user-2' });
+  const second = await snapshot.overview();
+  assert.equal(second.billing.creditUsagePercent, 75);
+  assert.equal(second.login.userId, 'user-2');
+  assert.equal(second.login.accessToken, undefined);
+  assert.equal(calls.filter(name => name === 'billing').length, 2);
+  store.writeLoginRecord({ ...store.readLogin(), principalId: 'another-account' });
+  offline = true;
+  const third = await snapshot.overview();
+  assert.equal(third.billing, undefined);
+  assert.equal(third.error.code, 'upstream_failed');
+});
+
+test('late replies cannot overwrite the next account or join its active request', async () => {
+  const store = loginStore();
+  const gate = Promise.withResolvers();
+  const { upstream } = createUpstreamDouble({
+    user: async () => ({ userId: store.readLogin().userId }),
+    billing: async () => {
+      if (store.readLogin().userId === 'user-1') {
+        await gate.promise;
+        return { creditUsagePercent: 18 };
+      }
+      return { creditUsagePercent: 39 };
+    },
+  });
+  const snapshot = createSnapshot({ store, oauth: oauthDouble(), upstream, now: () => NOW });
+  const first = snapshot.overview();
+  store.writeLoginRecord({ ...store.readLogin(), userId: 'user-2' });
+  const next = snapshot.overview();
+  gate.resolve();
+  assert.equal((await first).billing, undefined);
+  assert.equal((await next).billing.creditUsagePercent, 39);
+  assert.equal((await snapshot.overview()).user.userId, 'user-2');
+});

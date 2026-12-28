@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-grok-balance-ultimate",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Grok subscription for the DeepSeek Harness Web GUI: xAI OAuth device login, a usage page over the grok billing surfaces, subscription web search, and the Grok LLM route — no API key needed.",
   "type": "module",
   "main": "lib/index.js",
@@ -34,22 +34,23 @@
   ],
   "license": "MIT",
   "scripts": {
+    "prepack": "npm run build:client",
     "build:client": "node scripts/build-client.mjs",
     "test": "node --test tests/host/*.test.mjs tests/host/llm/*.test.mjs tests/client/*.test.mjs",
     "check": "node --check lib/index.js && node --check lib/client.js"
   },
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": ">=0.2.0-0 <0.4.0-0"
+    "dsh": ">=0.2.0-0 <0.4.0-0 || >=0.4.0-rc.1 <0.4.1-0"
   },
   "dependencies": {
-    "@deepseek-ai/cordis": "^4.2.0",
-    "@deepseek-ai/dsh-attachment": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-credentials": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-launch-environment": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-llm": "^0.3.0-rc.1",
-    "@deepseek-ai/dsh-timeout": "^0.3.0-rc.1",
-    "@deepseek-ai/schemastery": "^3.19.0",
+    "@deepseek-ai/cordis": "~4.3.0",
+    "@deepseek-ai/dsh-attachment": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-credentials": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-launch-environment": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-llm": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-timeout": "^0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "^3.21.0",
     "eventsource-parser": "^3.1.0",
     "undici": "^8.12.4"
   },
@@ -63,6 +64,7 @@
     "client": {
       "platform": "web",
       "inject": [
+        "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-slots"
       ]
     }

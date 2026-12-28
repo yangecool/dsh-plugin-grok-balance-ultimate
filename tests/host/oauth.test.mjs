@@ -221,6 +221,9 @@ test('a login round trip persists the grok-build record shape', async () => {
     assert.equal(deviceBody.get('referrer'), OAUTH_REFERRER);
     assert.equal(deviceCall.init.headers['x-grok-client-version'], CLIENT_VERSION);
     assert.equal(deviceCall.init.headers['x-grok-client-surface'], CLIENT_SURFACE);
+    const pollCall = oauthFetch.calls.find((call) => call.url === TOKEN_URL);
+    assert.equal(pollCall.init.headers['x-grok-client-version'], CLIENT_VERSION);
+    assert.equal(pollCall.init.headers['x-grok-client-surface'], 'ui');
     // No token material ever reaches a log line.
     for (const line of logger.lines) {
       assert.ok(!line.includes('access-first') && !line.includes('refresh-first'), line);
@@ -386,6 +389,8 @@ test('resolveAccessToken refreshes inside the margin and single-flights', async 
     assert.equal(login.refreshToken, 'refresh-second');
     // The refresh request replays principal fields from the record.
     const refreshCall = oauthFetch.calls.filter((call) => call.url === TOKEN_URL).at(-1);
+    assert.equal(refreshCall.init.headers['x-grok-client-version'], CLIENT_VERSION);
+    assert.equal(refreshCall.init.headers['x-grok-client-surface'], undefined);
     const body = new URLSearchParams(refreshCall.init.body);
     assert.equal(body.get('grant_type'), 'refresh_token');
     assert.equal(body.get('client_id'), OAUTH_CLIENT_ID);

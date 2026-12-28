@@ -70,6 +70,15 @@ describe('Grok adapter error plumbing', () => {
     sessionId: 'sess-errors',
   };
 
+  it('classifies subscription exhaustion on nested and flat 429 envelopes as quota', async () => {
+    const code = 'subscription:free-usage-exhausted';
+    for (const body of [{ code }, { error: { code } }, { error: code }]) {
+      const { adapter } = adapterWith(Response.json(body, { status: 429 }));
+      const error = await rejectedStream(adapter, request);
+      assert.equal(error.code, 'QUOTA');
+    }
+  });
+
   it('maps 429 with Retry-After onto RATE_LIMIT with providerRetryAfterMs', async () => {
     const { adapter } = adapterWith(sseResponse([], {
       status: 429,

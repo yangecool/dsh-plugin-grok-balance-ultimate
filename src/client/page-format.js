@@ -33,7 +33,7 @@ const TIER_KEYS = Object.freeze({
  * @returns BCP 47 tag.
  */
 export function localeTag(locale) {
-  return LOCALE_TAGS[locale] === 'zh' ? LOCALE_TAGS.zh : LOCALE_TAGS.en;
+  return locale === 'zh' ? LOCALE_TAGS.zh : LOCALE_TAGS.en;
 }
 
 /**

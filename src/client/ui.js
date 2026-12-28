@@ -297,7 +297,7 @@ export const CORE_CSS = `
 @media (prefers-reduced-motion:reduce){.grk-spinner{animation-duration:2.4s}.grk-bar-fill{transition:none}}
 .grk-bar{position:relative;width:100%;overflow:hidden;border-radius:999px;background:var(--dsw-alias-bg-layer-2)}
 .grk-bar-fill{height:100%;border-radius:inherit;transition:width .3s ease}
-.grk-bar-fill-brand{background:var(--dsw-alias-state-business-primary,var(--dsw-alias-link))}
+.grk-bar-fill-brand{background:var(--dsw-alias-label-primary)}
 .grk-bar-fill-success{background:var(--dsw-alias-state-success-primary)}
 .grk-bar-fill-warn{background:var(--dsw-alias-state-warn-primary)}
 .grk-bar-fill-error{background:var(--dsw-alias-state-error-primary)}

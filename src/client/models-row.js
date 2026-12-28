@@ -14,6 +14,7 @@
  * singleton store.
  */
 import { rt } from './runtime.js';
+import { ModelCatalog } from './model-catalog.js';
 import { state } from './state.js';
 import { useLocalized, useNow, useSnapshot } from './hooks.js';
 import { Button, KeyValue, Notice, Spinner } from './ui.js';
@@ -273,9 +274,13 @@ export function GrokProviderNote(props) {
   // Gate on the route's own identity; other providers' cards stay untouched.
   if (providerId !== 'grok') return null;
   const loggedIn = snap?.loggedIn === true;
-  return el('p', { className: 'grk-models-note' },
-    dot(loggedIn ? 'success' : 'idle'),
-    el('span', null, t('modelsRow.note')));
+  return el(rt.React.Fragment, null,
+    el('p', { className: 'grk-models-note' },
+      dot(loggedIn ? 'success' : 'idle'),
+      el('span', null, t('modelsRow.note'))),
+    loggedIn && props.configured !== false && el(ModelCatalog, {
+      t, active: true, compact: true, key: snap.login?.userId || 'session', account: snap.login?.userId,
+    }));
 }
 
 /** zh dictionary of the Models-page integration. */

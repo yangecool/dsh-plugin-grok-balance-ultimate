@@ -94,7 +94,7 @@ describe('Grok Responses request serialization', () => {
     ]);
   });
 
-  it('owns provider-hosted web search, X search, and code execution by default', () => {
+  it('supports provider-hosted web search, X search, and code execution', () => {
     assert.deepEqual(DEFAULT_HOSTED_TOOLS.map((spec) => spec.wireName), [
       'web_search',
       'x_search',

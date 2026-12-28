@@ -114,7 +114,8 @@ export function cls(...names) {
  */
 export function remainingPercentOf(billing) {
   if (billing === null || typeof billing !== 'object') return null;
-  return clampPercent(100 - clampPercent(billing.creditUsagePercent));
+  const used = clampPercent(billing.creditUsagePercent);
+  return used === null ? null : 100 - used;
 }
 
 /**

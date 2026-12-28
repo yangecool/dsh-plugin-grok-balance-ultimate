@@ -3,9 +3,27 @@
 All notable changes to this plugin are documented here. Version numbers follow
 [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-28
+
+### Changed
+
+- Support DSH 0.4.0-rc.1. Include the Web client in Git tags and rebuild on pack.
+- Refresh the account model list from either Grok settings or the DSH provider
+  card. Mark newly discovered models and notify open model pickers.
+- Resolve model capabilities and effort variants consistently across discovery,
+  model selection and inference. Keep explicit model tables authoritative.
+- Align Grok Build headers with 1.0.116. Normalize structured billing cycles,
+  zero cents, legacy usage and on-demand spend.
+- Match the Qwen panel layout with a monochrome subscription dashboard,
+  local 7/14-day Token trends and expandable billing details in Settings.
 
 ### Fixed
+
+- Respect image offloading, restricted reasoning menus and disabled reasoning.
+  Isolate timeline reports and preserve the tool prefix during compaction
+  with tool calls disabled. Scope prompt caching to first-party sessions.
+- Keep cached models and usage separate across account changes. Count each
+  completed hosted continuation and distinguish exhausted plans from throttling.
 
 - **Auto review**: review requests no longer declare hosted or session tools, and
   the answer is reduced to reasoning plus one JSON text block. A review can no
@@ -23,9 +41,8 @@ All notable changes to this plugin are documented here. Version numbers follow
 - **Hosted search citations**: hosted `web_search` answers append deduplicated
   `url_citation` sources at the end of the reply; a source whose title repeats
   its URL renders the URL once.
-- **Provider-hosted tools**: sessions declare the subscription's server-side
-  `web_search`, `x_search`, and `code_interpreter` tools. Their calls stay out
-  of the transcript and replay with the next request.
+- Give native Grok web search its own setting. Preserve the existing DSH search
+  provider switch. X search and cloud code execution each require an opt-in.
 - **Search-provider yielding**: the Grok web-search provider steps aside inside
   a live session on another model route, so a second signed-in subscription
   keeps its own search without a `WEB_PROVIDER_AMBIGUOUS` failure.

@@ -13,32 +13,36 @@ subscription, and chat with Grok models — no API key pasted anywhere.
   to Grok**, approve in the browser tab, done. The login is stored in the
   grok-build-compatible `~/.grok/auth.json` (one scope; other scopes are left
   untouched), so the native Grok CLI and this plugin share one session.
-- **Usage page** (sidebar entry) over the same account surfaces grok-build
-  reads: credit-usage percent, the current billing period with a reset
-  countdown, prepaid balance, per-cycle history, the auto top-up rule, and
-  the active subscription tier.
+- **Usage page** shows the account's remaining subscription percentage,
+  reset countdown, elapsed time, and local Token totals. Choose 7 or 14
+  days to see input, cache hits, output and request counts. Expand
+  **Settings → Billing and top-ups** for prepaid balance and USD history.
 - **Composer credit ring**: one compact ring on the conversation composer
   shows the remaining credit for Grok-model sessions; the popover adds the
-  period countdown, balance, and links to the page and the SuperGrok console.
-- **Grok LLM route**: after sign-in the `grok` provider offers `grok-4.7`,
-  `grok-4.7-build-fast`, `grok-4.6`, and `grok-4.5` (500k context) in the Models page — inference rides the
-  subscription token (`cli-chat-proxy.grok.com`), refreshed in the
-  background. An API-key mode (`XAI_API_KEY`) remains available.
-- **Subscription web search**: registers a `grok` web-search provider on the
-  harness web seam. On Grok-model sessions, `web_search` runs through the
-  subscription (server-side `web_search` tool with citations) instead of
-  failing on a missing DeepSeek API key. Inside a live session on another
-  model route the provider steps aside, so a second signed-in subscription
-  keeps its own search without a `WEB_PROVIDER_AMBIGUOUS` failure.
-- **Provider-hosted tools**: Grok sessions declare the subscription's
-  server-side `web_search`, `x_search`, and `code_interpreter` tools. Their
-  calls stay out of the transcript; web search results arrive as source lines,
-  and every hosted call replays with the next request.
+  period countdown, local Token count, and links to the page and the SuperGrok console.
+- **Grok models** appear under **Grok Build → Settings → Chat models**
+  and on the Grok provider card in **Settings → Models**. **Refresh models**
+  checks the signed-in account immediately and updates the DSH picker.
+  The first successful check establishes a baseline in this browser. New
+  entries sort first until you mark them read. Inference uses the subscription
+  token or an explicitly configured API key (`XAI_API_KEY`).
+- **Subscription web search** is available as a DSH search provider. It
+  yields when a session uses another model route. DSH chooses among providers
+  according to its own settings. Grok's separate native `web_search` tool
+  takes precedence over the same-name function only on Grok requests when
+  enabled. Disable native search to let DSH handle the function.
+- **Hosted tools** run on xAI infrastructure. Web search is on by default.
+  X search and cloud code execution are separate opt-ins in Settings.
+  Remote execution is outside the DSH local command approval flow.
 - **Models settings row**: a **Grok account** row at the bottom of
   Settings → Models mirrors the DeepSeek account row — sign-in state, account
   e-mail, expiry, sign-out.
 
 ## Install
+
+Supports DSH 0.4.0 starting with 0.4.0-rc.1 and the previous 0.2/0.3 range.
+Tagged source and npm packages include the built client. Run `npm ci` to
+install dependencies in a source checkout and rebuild after UI edits.
 
 ```sh
 dsh plugin --profile web add /absolute/path/to/dsh-plugin-grok-balance-ultimate
@@ -52,9 +56,19 @@ appears.
 1. Open the sidebar page **Grok usage**.
 2. Click **Sign in to Grok**. A new browser tab opens the xAI consent page;
    the page shows the confirmation code and a countdown while the Host polls.
-3. The page switches to the dashboard: tier, credit percent, period, balance,
-   and history load immediately. The Grok provider appears on the Models page
-   and is usable without any key.
+3. The page shows the plan and reset time. After a subscription chat
+   reports usage, the daily chart starts filling in. The Grok provider
+   appears on the Models page.
+
+The plugin reads the account percentage from Grok Build billing. Token
+counts come from the subscription adapter's reported Responses usage.
+They cover this DSH home only, starting with the first recorded response.
+API-key requests, standalone search, other clients and earlier activity
+are excluded. Cached input is included in input and reasoning in output.
+Missing days display a dash. The host writes only per-account daily counts
+to `$DSH_HOME/grok-usage.sqlite`, keyed by a hash of the account and
+principal. Each write prunes days outside the last 14 host calendar days.
+No prompt, response text or access token is stored there.
 
 ## Configuration
 
@@ -65,7 +79,10 @@ card.
 | --- | --- | --- |
 | `refreshMinutes` | `30` | Background usage refresh interval. |
 | `showIndicatorWhenLoggedOut` | `false` | Keep the composer ring mounted while signed out. |
-| `webSearchEnabled` | `true` | Register the `grok` web-search provider. |
+| `webSearchEnabled` | `true` | Offer the Grok search provider to DSH. |
+| `hostedWebSearchEnabled` | `true` | Use native web search in Grok Responses. Turn off to preserve the DSH function. |
+| `xSearchEnabled` | `false` | Let Grok search public X posts. |
+| `codeInterpreterEnabled` | `false` | Let Grok run code in an xAI sandbox. |
 | `searchModel` | `grok-4.6` | Model used for the auxiliary search request. |
 | `proxyUrl` | `""` | HTTP(S) proxy for all xAI traffic; empty honors the proxy environment. |
 
@@ -78,7 +95,7 @@ card.
 - The OAuth flow follows grok-build's protocol: device code at
   `/oauth2/device/code`, token polling at the discovery-provided token
   endpoint, refresh-token rotation inside the final minute of the token TTL,
-  and the `grok-shell/1.0.45` client identity on every upstream call.
+  and the `1.0.116` version header. Device requests and polling use the UI surface.
 - Account surfaces live on the subscription proxy:
   `GET /billing?format=credits`, `GET /user?include=subscription`, and
   `GET /auto-topup-rule`. Responses are normalized defensively; a failing
@@ -89,7 +106,12 @@ card.
   search model is read per call, so a settings save applies immediately.
 - The model picker merges the account's live `/models` listing over the
   built-in catalog (five-minute cache, last-good fallback), so a model the
-  service starts serving appears without a plugin release.
+  service starts serving appears without a plugin release. The page lists
+  the chat models reported by the account and flags stale results. DSH keeps
+  the built-in entries as fallbacks. A nonempty `providers.grok.models` table
+  pins the catalog and disables automatic discovery. Model limits, input
+  types and effort menus use the listing when available, otherwise defaults.
+  Refreshing models does not submit a prompt or change the selected model.
 - A device-code poll or token rotation still in flight when the plugin
   unloads is cancelled instead of persisting a login the dead fiber can no
   longer own.
@@ -138,14 +160,18 @@ Grok 订阅集成插件（DeepSeek Harness Web GUI）：用 xAI 账号 OAuth 登
 ## 功能
 
 - **OAuth 登录**：走 xAI 设备码流程（`auth.x.ai`），点击「登录 Grok」、在浏览器标签页确认即可。登录写入 grok-build 兼容的 `~/.grok/auth.json`（插件只占一个 scope，其它 scope 原样保留），原生 Grok CLI 与本插件共享同一会话。
-- **用量页**（侧边栏入口）：读取 grok-build 同源的账户接口——额度使用百分比、当前计费周期与重置倒计时、预付费余额、按周期用量历史、自动充值规则、生效的订阅档位。
-- **输入框额度环**：Grok 模型会话的输入框旁一个紧凑圆环显示剩余额度；浮窗补充周期倒计时、余额、页面与 SuperGrok 控制台入口。
-- **Grok 模型路由**：登录后 Models 页出现 `grok` 供应商（`grok-4.7` / `grok-4.7-build-fast` / `grok-4.6` / `grok-4.5`，50 万上下文）——推理走订阅令牌（`cli-chat-proxy.grok.com`），后台自动刷新；也保留 API key 模式（`XAI_API_KEY`）。
-- **订阅联网搜索**：向 Harness web 接缝注册 `grok` 搜索 provider。Grok 模型会话的 `web_search` 走订阅（服务端 `web_search` 工具 + 引用），不再因缺少 DeepSeek API key 而失败。当前会话在别的模型路由上时，这个 provider 让位，第二个已登录的订阅继续用自己的搜索，不会报 `WEB_PROVIDER_AMBIGUOUS`。
-- **订阅内置工具**：Grok 模型会话声明订阅自带的 `web_search`、`x_search`、`code_interpreter`（均服务端执行）。调用不进对话正文：网页搜索的引用以「标题 URL」来源行追加，标题等于 URL 时只显示一次；X 搜索与代码执行静默回放。
+- **用量页**展示套餐剩余额度、重置倒计时、时间进度和今日 Token，可切换近 7 天或 14 天，查看输入、缓存命中、输出和请求次数。预付余额、美元账单和自动充值在「设置 → 账单与充值」中展开。
+- **输入框额度环**显示 Grok 模型会话的套餐剩余额度。浮窗补充重置倒计时、今日 Token 和控制台入口。
+- **对话模型**可在「Grok Build → 设置」或「设置 → 模型 → Grok」查看。点击「刷新模型」立即查询当前账号的模型并更新 DSH 选择器，不发起对话，也不会切换正在使用的模型。浏览器首次成功获取列表后记住已有型号，后续新增型号置顶显示，点击「全部已读」可清除标记。
+- **模型能力**优先采用接口提供的上下文窗口、输出上限、图片输入和推理档位，缺失字段沿用已有默认值。模型目录按凭据缓存五分钟，刷新失败时保留上次结果。DSH 选择器保留内置型号作为后备。若已显式设置非空的 `providers.grok.models`，则只使用该配置。
+- **订阅联网搜索**会向 DSH 注册 Grok 搜索服务。切换到其他模型后，它会让出搜索，具体服务由 DSH 按配置选择。Grok 对话另有独立的内置网页搜索开关，开启时同名工具只发送一次，关闭后保留 DSH 提供的搜索函数。
+- **托管工具**在 xAI 端运行。网页搜索默认开启，X 搜索和云端代码执行默认关闭，可在设置中分别启用。云端执行不经过 DSH 本地命令审批。
 - **模型设置横栏**：设置 → 模型 底部的「Grok 账号」横栏与 DeepSeek 账号横栏同款——登录状态、账号邮箱、有效期、退出登录。
 
 ## 安装
+
+支持 DSH 0.4.0（从 0.4.0-rc.1 起），同时保留原有 0.2 和 0.3 版本范围。
+Git 标签和 npm 包均包含前端文件。源码安装时运行 `npm ci`，修改界面后运行 `npm run build:client`。
 
 ```sh
 dsh plugin --profile web add /dsh-plugin-grok-balance-ultimate 的绝对路径
@@ -157,7 +183,11 @@ dsh plugin --profile web add /dsh-plugin-grok-balance-ultimate 的绝对路径
 
 1. 打开侧边栏「Grok 用量」页面。
 2. 点击「登录 Grok」，新标签页打开 xAI 确认页；页面显示确认码与倒计时，Host 后台轮询。
-3. 授权后自动进入面板：档位、额度百分比、周期、余额、历史立即加载。Models 页出现 Grok 供应商，无需任何密钥即可选择对话。
+3. 授权后即可查看套餐和重置时间。使用 Grok 订阅模型对话并收到用量后，趋势图开始记录。
+
+套餐额度来自 Grok Build 账户接口。Token 来自本机 DSH 的 Grok 订阅模型响应，只统计开始记录后返回用量的请求，不包含 API Key 调用、独立联网搜索、其他客户端和此前历史。缓存命中包含在输入里，推理包含在输出里。没有记录的日期显示「—」。
+
+插件按账户和身份的哈希值隔离每日统计，写入 `$DSH_HOME/grok-usage.sqlite`。每次写入时清理超出宿主最近 14 个自然日的记录。统计库不保存提示词、回答正文或访问令牌。
 
 ## 配置
 
@@ -167,14 +197,17 @@ dsh plugin --profile web add /dsh-plugin-grok-balance-ultimate 的绝对路径
 | --- | --- | --- |
 | `refreshMinutes` | `30` | 后台用量刷新间隔（分钟）。 |
 | `showIndicatorWhenLoggedOut` | `false` | 未登录时也保留输入框额度环。 |
-| `webSearchEnabled` | `true` | 是否注册 `grok` 联网搜索 provider。 |
+| `webSearchEnabled` | `true` | 向 DSH 提供 Grok 搜索服务。 |
+| `hostedWebSearchEnabled` | `true` | 在 Grok 对话里使用 xAI 内置网页搜索。关闭后保留 DSH 提供的同名函数。 |
+| `xSearchEnabled` | `false` | 允许 Grok 搜索 X 公开内容。 |
+| `codeInterpreterEnabled` | `false` | 允许 Grok 在 xAI 沙箱运行代码。 |
 | `searchModel` | `grok-4.6` | 辅助搜索请求使用的模型。 |
 | `proxyUrl` | `""` | xAI 流量的 HTTP(S) 代理；留空时按代理环境变量。 |
 
 ## 工作原理
 
 - Host 半边在 `/grok-balance` 下挂同源路由（status、login、login poll、logout、config、overview）。每条路由复用连接层的浏览器会话门禁，局域网内其它设备无法读取账户数据。
-- OAuth 严格遵循 grok-build 协议：`/oauth2/device/code` 申请设备码、discovery 提供的 token 端点轮询、令牌到期前最后一分钟轮换 refresh token、每个上游请求带 `grok-shell/1.0.45` 客户端身份。
+- OAuth 严格遵循 grok-build 协议：`/oauth2/device/code` 申请设备码、discovery 提供的 token 端点轮询、令牌到期前最后一分钟轮换 refresh token、版本头为 `1.0.116`。申请和轮询设备码时携带 `surface=ui`。
 - 账户接口在订阅代理上：`GET /billing?format=credits`、`GET /user?include=subscription`、`GET /auto-topup-rule`。响应做防御式归一化；单个接口失败不会清空页面，整体失败时回退到标记为过期的最后一份好数据。
 - 联网搜索发一次带服务端 `web_search` 工具的 `POST /responses` 请求，从 `url_citation` 注解提取引用来源。
 

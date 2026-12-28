@@ -45,6 +45,9 @@ export function SettingsCard(props) {
   const [refreshText, setRefreshText] = React.useState('30');
   const [showLoggedOut, setShowLoggedOut] = React.useState(false);
   const [webSearch, setWebSearch] = React.useState(true);
+  const [hostedSearch, setHostedSearch] = React.useState(true);
+  const [xSearch, setXSearch] = React.useState(false);
+  const [codeInterpreter, setCodeInterpreter] = React.useState(false);
   const [searchModel, setSearchModel] = React.useState('');
   const [proxyUrl, setProxyUrl] = React.useState('');
   const [saveStatus, setSaveStatus] = React.useState('idle');
@@ -57,6 +60,9 @@ export function SettingsCard(props) {
     setRefreshText(String(config.refreshMinutes ?? 30));
     setShowLoggedOut(config.showIndicatorWhenLoggedOut === true);
     setWebSearch(config.webSearchEnabled !== false);
+    setHostedSearch(config.hostedWebSearchEnabled !== false);
+    setXSearch(config.xSearchEnabled === true);
+    setCodeInterpreter(config.codeInterpreterEnabled === true);
     setSearchModel(typeof config.searchModel === 'string' ? config.searchModel : '');
     setProxyUrl(typeof config.proxyUrl === 'string' ? config.proxyUrl : '');
   }, [config]);
@@ -83,6 +89,9 @@ export function SettingsCard(props) {
         refreshMinutes: parsed.value,
         showIndicatorWhenLoggedOut: showLoggedOut,
         webSearchEnabled: webSearch,
+        hostedWebSearchEnabled: hostedSearch,
+        xSearchEnabled: xSearch,
+        codeInterpreterEnabled: codeInterpreter,
         ...(searchModel.trim() !== '' ? { searchModel: searchModel.trim() } : {}),
         proxyUrl: proxyUrl.trim(),
       });
@@ -105,11 +114,31 @@ export function SettingsCard(props) {
         el('span', { className: 'grk-page-field-hint' }, t('settings.loading'))));
   }
 
+  function settingSwitch(key, checked, setChecked) {
+    const label = t(`settings.${key}Label`);
+    return el('div', { className: 'grk-page-field' },
+      el('label', { className: 'grk-page-switch' },
+        el('input', {
+          type: 'checkbox', checked, 'aria-label': label,
+          onChange: (event) => {
+            setChecked(eventChecked(event));
+            setSaveStatus('idle');
+          },
+        }),
+        el('span', { className: 'grk-page-switch-track' },
+          el('span', { className: 'grk-page-switch-thumb' })),
+        el('span', null, label)),
+      el('p', { className: 'grk-page-field-hint' }, t(`settings.${key}Hint`)));
+  }
+
   const parsedRefresh = parseRefreshMinutes(refreshText);
   const dirty = parsedRefresh.ok !== true
     || parsedRefresh.value !== Number(config.refreshMinutes ?? 30)
     || showLoggedOut !== (config.showIndicatorWhenLoggedOut === true)
     || webSearch !== (config.webSearchEnabled !== false)
+    || hostedSearch !== (config.hostedWebSearchEnabled !== false)
+    || xSearch !== (config.xSearchEnabled === true)
+    || codeInterpreter !== (config.codeInterpreterEnabled === true)
     || searchModel.trim() !== (typeof config.searchModel === 'string' ? config.searchModel : '')
     || proxyUrl.trim() !== (typeof config.proxyUrl === 'string' ? config.proxyUrl : '');
 
@@ -152,36 +181,8 @@ export function SettingsCard(props) {
       refreshInvalid === true
         ? el('p', { className: 'grk-page-field-error' }, t('settings.invalidRefresh'))
         : null),
-    el('div', { className: 'grk-page-field' },
-      el('label', { className: 'grk-page-switch' },
-        el('input', {
-          type: 'checkbox',
-          checked: showLoggedOut,
-          onChange: (event) => {
-            setShowLoggedOut(eventChecked(event));
-            setSaveStatus('idle');
-          },
-          'aria-label': t('settings.showIndicatorLabel'),
-        }),
-        el('span', { className: 'grk-page-switch-track' },
-          el('span', { className: 'grk-page-switch-thumb' })),
-        el('span', null, t('settings.showIndicatorLabel'))),
-      el('p', { className: 'grk-page-field-hint' }, t('settings.showIndicatorHint'))),
-    el('div', { className: 'grk-page-field' },
-      el('label', { className: 'grk-page-switch' },
-        el('input', {
-          type: 'checkbox',
-          checked: webSearch,
-          onChange: (event) => {
-            setWebSearch(eventChecked(event));
-            setSaveStatus('idle');
-          },
-          'aria-label': t('settings.webSearchLabel'),
-        }),
-        el('span', { className: 'grk-page-switch-track' },
-          el('span', { className: 'grk-page-switch-thumb' })),
-        el('span', null, t('settings.webSearchLabel'))),
-      el('p', { className: 'grk-page-field-hint' }, t('settings.webSearchHint'))),
+    settingSwitch('showIndicator', showLoggedOut, setShowLoggedOut),
+    settingSwitch('webSearch', webSearch, setWebSearch),
     el('div', { className: 'grk-page-field' },
       el('span', { className: 'grk-page-field-label' }, t('settings.searchModelLabel')),
       el('div', { className: 'grk-page-field-controls' },
@@ -199,6 +200,9 @@ export function SettingsCard(props) {
           },
         })),
       el('p', { className: 'grk-page-field-hint' }, t('settings.searchModelHint'))),
+    settingSwitch('hostedSearch', hostedSearch, setHostedSearch),
+    settingSwitch('xSearch', xSearch, setXSearch),
+    settingSwitch('codeInterpreter', codeInterpreter, setCodeInterpreter),
     el('div', { className: 'grk-page-field' },
       el('span', { className: 'grk-page-field-label' }, t('settings.proxyLabel')),
       el('div', { className: 'grk-page-field-controls' },

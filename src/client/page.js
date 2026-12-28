@@ -1,216 +1,85 @@
-/**
- * Dedicated Grok usage page: the main panel behind the plugin's sidebar
- * icon.
- *
- * The page is a root-scope slot component. It renders without any session
- * binding, reads everything from the singleton store through the shared hooks,
- * and loads its own data once per login change. Every section is defensive: a
- * missing payload renders a state instead of throwing, so a partially loaded
- * account never blanks the panel.
- */
+/** Root-scoped sidebar panel shared by all conversations. */
 import { rt } from './runtime.js';
 import { state } from './state.js';
 import { useLocalized, useNow, useSnapshot } from './hooks.js';
-import { Icon, Notice, Button } from './ui.js';
+import { Icon, Notice, Button, Spinner } from './ui.js';
 import { formatRelative } from './format.js';
+import { ModelCatalog } from './model-catalog.js';
 import { SettingsCard } from './page-settings.js';
-import {
-  AccountCard,
-  HistoryCard,
-  LoginCard,
-  TopupCard,
-  UsageCard,
-} from './page-sections.js';
-import { attempt, cls, errorTextOf, isNumber } from './page-helpers.js';
+import { AccountCard, LoginCard, BillingDetails } from './page-sections.js';
+import { Dashboard } from './dashboard.js';
+import { cls, errorTextOf, isNumber } from './page-helpers.js';
+import { openExternal, SUPERGROK_URL } from './page-links.js';
 
 export { pageCss } from './page-css.js';
 export { pageDicts } from './page-dicts.js';
 
-/** Element factory routed through the runtime binding. */
-function el(type, props, ...children) {
-  const h = rt.h;
-  return typeof h === 'function' ? h(type, props, ...children) : null;
+function el(...args) {
+  return rt.h(...args);
 }
 
-/**
- * Page header: title, subtitle, login identity, refresh action, and freshness.
- * @param props - `t`, `login`, `lastUpdated`, `now`, `stale`, `busy`, `onRefresh`.
- * @returns the header element.
- */
-function PageHeader(props) {
-  const {
-    t, login, lastUpdated, now, stale = false, busy = false, onRefresh,
-  } = props ?? {};
-  const updated = isNumber(lastUpdated)
-    ? attempt(() => formatRelative(lastUpdated, t, now), '')
-    : '';
-  const hasUpdated = typeof updated === 'string' && updated.length > 0;
-  const email = login !== null && typeof login === 'object' && typeof login.email === 'string' ? login.email : null;
+function PageHeader({ t, loggedIn, busy, onRefresh, tab, onTab }) {
   return el('header', { className: 'grk-page-header' },
-    el('div', { className: 'grk-page-heading' },
-      el('h1', { className: 'grk-page-title' }, t('page.title')),
-      el('p', { className: 'grk-page-subtitle' }, t('page.subtitle'))),
-    el('div', { className: 'grk-page-header-side' },
-      el('div', { className: 'grk-page-account' },
-        el('span', { className: 'grk-page-avatar' },
-          el('span', { className: 'grk-page-avatar-initials' }, el(Icon, { name: 'user', size: 13 }))),
-        el('span', { className: 'grk-page-account-text' },
-          el('span', { className: 'grk-page-account-name' },
-            email !== null ? email : t('page.signedOut')))),
-      el('div', { className: 'grk-page-inline' },
-        el(Button, {
-          variant: 'ghost',
-          size: 'sm',
-          busy,
-          onClick: typeof onRefresh === 'function' ? onRefresh : undefined,
-          title: t('page.refreshAria'),
-        }, el(Icon, { name: 'refresh', size: 14 }), t('page.refresh')),
-        hasUpdated
-          ? el('span', { className: 'grk-page-meta' }, t('page.lastUpdated', { time: updated }))
-          : null,
-        stale === true
-          ? el('span', { className: cls('grk-page-meta', 'grk-page-meta-warn') }, t('page.stale'))
-          : null)));
+    el('div', { className: 'grk-page-wrap grk-page-mast' },
+      el('h1', { className: 'grk-page-title' }, el(PanelIcon, { size: 24, active: true }), 'Grok Build'),
+      el('div', { className: 'grk-page-tabs' },
+        ['usage', 'settings'].map(id => el('button', {
+          key: id, type: 'button', 'aria-pressed': tab === id, onClick: () => onTab(id),
+        }, el(Icon, { name: id === 'usage' ? 'gauge' : 'settings', size: 17 }), t('page.' + id)))),
+      el('div', { className: 'grk-page-actions' },
+        el('span', { className: cls('grk-page-status', loggedIn && 'is-on') },
+          t(loggedIn ? 'page.connected' : 'page.signedOut')),
+        el('button', {
+          type: 'button', onClick: onRefresh, disabled: busy, 'aria-label': t('page.refreshAria'),
+        }, busy ? el(Spinner, { size: 15 }) : el(Icon, { name: 'refresh', size: 15 }),
+        el('span', null, t('page.refresh'))),
+        loggedIn && el('button', {
+          type: 'button', onClick: () => openExternal(SUPERGROK_URL), 'aria-label': t('page.openConsole'),
+        }, el(Icon, { name: 'external', size: 15 }), el('span', null, t('page.openConsole'))))));
 }
 
-/**
- * Dedicated Grok usage page.
- * @param props - slot props: `t` (locale translate) and the standard kit.
- * @returns the page element.
- */
 export function GrokUsagePage(props) {
-  const { t: tProp } = props ?? {};
-  const React = rt.React;
-  const snapshot = useSnapshot();
-  const localized = useLocalized();
+  const snap = useSnapshot();
+  const { locale, t: translate } = useLocalized();
+  const t = typeof props?.t === 'function' ? props.t : translate;
   const now = useNow(30_000);
-  const t = typeof tProp === 'function' ? tProp : localized.t;
-  const locale = localized !== null && localized !== undefined && localized.locale === 'zh' ? 'zh' : 'en';
+  const [tab, setTab] = rt.React.useState('usage');
+  const { config, login, loggedIn, overview, flow, loading, lastUpdated } = snap;
+  const { user, billing, topup, localUsage } = overview ?? {};
+  const busy = loading.overview === true;
+  const error = overview?.error ?? billing?.error ?? (!billing && snap.error);
+  const refresh = () => { void state.refreshOverview({ force: true }); };
 
-  const loadKeyRef = React.useRef(false);
-
-  const snap = snapshot !== null && snapshot !== undefined && typeof snapshot === 'object' ? snapshot : {};
-  const config = snap.config !== null && snap.config !== undefined ? snap.config : null;
-  const overview = snap.overview !== null && snap.overview !== undefined ? snap.overview : null;
-  const loggedIn = snap.loggedIn === true;
-  const login = snap.login !== null && snap.login !== undefined ? snap.login : null;
-  const flow = snap.flow !== null && snap.flow !== undefined && typeof snap.flow === 'object'
-    ? snap.flow
-    : { state: 'idle' };
-  const loading = snap.loading !== null && snap.loading !== undefined && typeof snap.loading === 'object'
-    ? snap.loading
-    : {};
-  const user = overview !== null && overview.user !== null && overview.user !== undefined ? overview.user : null;
-  const billing = overview !== null && overview.billing !== null && overview.billing !== undefined
-    ? overview.billing
-    : null;
-  const topup = overview !== null ? overview.topup : null;
-  const generatedAt = overview !== null && isNumber(overview.generatedAt) ? overview.generatedAt : null;
-  const lastUpdated = isNumber(snap.lastUpdated) ? snap.lastUpdated : generatedAt;
-
-  // Load what the page needs once; the store caches and shares in-flight
-  // requests, so repeated mounts never duplicate work.
-  React.useEffect(() => {
-    void state.refreshOverview({ force: false });
-  }, []);
-
-  // Refresh once when a sign-in completes while the page stays mounted.
-  React.useEffect(() => {
-    if (loggedIn !== true || loadKeyRef.current === true) return;
-    loadKeyRef.current = true;
-    void state.refreshOverview({ force: true });
-  }, [loggedIn]);
-  React.useEffect(() => {
-    if (loggedIn === true) return;
-    loadKeyRef.current = false;
+  rt.React.useEffect(() => {
+    if (loggedIn) void state.refreshOverview();
+    else setTab('usage');
   }, [loggedIn]);
 
-  function refreshAll() {
-    void state.refreshOverview({ force: true });
-  }
-
-  const columnChildren = [];
-  columnChildren.push(el(PageHeader, {
-    key: 'header',
-    t,
-    login,
-    lastUpdated,
-    now,
-    stale: overview !== null && overview.stale === true,
-    busy: loading.overview === true,
-    onRefresh: refreshAll,
-  }));
-
-  if (overview !== null && overview.error !== null && overview.error !== undefined && loggedIn === true) {
-    columnChildren.push(el(Notice, {
-      key: 'overview-error',
-      tone: 'error',
-      title: t('page.errorTitle'),
-      children: el('span', null, errorTextOf(overview.error, t)),
-      action: el(Button, {
-        variant: 'ghost',
-        size: 'sm',
-        onClick: refreshAll,
-      }, t('page.retry')),
-    }));
-  }
-
-  if (loggedIn !== true) {
-    columnChildren.push(el(LoginCard, {
-      key: 'login',
-      t,
-      flow,
-      loginExpired: snap.loginExpired === true,
-      loadingLogin: loading.login === true,
-    }));
-    columnChildren.push(el(SettingsCard, { key: 'settings', t, config }));
-  } else {
-    const sections = [];
-    sections.push(el(AccountCard, {
-      key: 'account',
-      t,
-      locale,
-      now,
-      login,
-      user,
-      billing,
-    }));
-    sections.push(el(UsageCard, {
-      key: 'usage',
-      t,
-      locale,
-      now,
-      billing,
-    }));
-    sections.push(el(HistoryCard, {
-      key: 'history',
-      t,
-      locale,
-      billing,
-    }));
-    const topupCard = el(TopupCard, {
-      key: 'topup',
-      t,
-      locale,
-      topup,
-    });
-    if (topupCard !== null) sections.push(topupCard);
-    sections.push(el(SettingsCard, { key: 'settings', t, config }));
-    columnChildren.push(el('div', { key: 'sections', className: 'grk-page-sections' }, sections));
-  }
-
-  let column = null;
-  try {
-    column = el('div', { className: 'grk-page-column' }, columnChildren);
-  } catch {
-    column = el('div', { className: 'grk-page-column' },
-      el(Notice, {
-        tone: 'error',
-        title: t('page.errorTitle'),
-        children: el('span', null, t('page.errorUnknown')),
-      }));
-  }
-  return el('div', { className: 'grk-page' }, column);
+  // Keep unsaved settings and the selected metric when switching tabs.
+  return el('div', { className: 'grk-page' },
+    el(PageHeader, { t, loggedIn, busy, onRefresh: refresh, tab, onTab: setTab }),
+    el('div', { className: 'grk-page-wrap grk-page-column' },
+      el('div', { className: 'grk-page-sections', hidden: tab !== 'usage' },
+        !loggedIn && el(LoginCard, { t, flow, loginExpired: snap.loginExpired, loadingLogin: loading.login }),
+        loggedIn && error && el(Notice, {
+          tone: 'error', title: t('page.errorTitle'),
+          action: el(Button, { size: 'sm', onClick: refresh, disabled: busy }, t('page.retry')),
+        }, errorTextOf(error, t)),
+        loggedIn && !error && !billing && el('div', { className: 'grk-page-meta', role: 'status' },
+          busy ? t('page.loading') : t('page.usageUnavailable')),
+        loggedIn && (billing || localUsage) && el(Dashboard, {
+          t, locale, now, billing: billing?.error ? null : billing, user, localUsage,
+        }),
+        loggedIn && isNumber(lastUpdated) && el('div', { className: 'grk-page-meta', role: 'status' },
+          overview?.stale && el('span', { className: 'grk-page-stale' }, t('page.stale')),
+          t('page.lastUpdated', { time: formatRelative(lastUpdated, t, now) }))),
+      el('div', { className: 'grk-page-sections', hidden: tab !== 'settings' },
+        loggedIn && el(AccountCard, { t, locale, now, login, user, billing }),
+        loggedIn && el(ModelCatalog, {
+          t, active: tab === 'settings', key: login?.userId || 'session', account: login?.userId,
+        }),
+        loggedIn && el(BillingDetails, { t, locale, billing, topup }),
+        el(SettingsCard, { t, config }))));
 }
 
 /**
