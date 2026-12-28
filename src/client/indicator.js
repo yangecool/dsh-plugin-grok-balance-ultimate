@@ -23,7 +23,7 @@
  */
 
 import { rt } from './runtime.js';
-import { state } from './state.js';
+import { fetchContext, state } from './state.js';
 import { useLocalized, useNow, useSnapshot } from './hooks.js';
 import { countdown, formatPercent, formatRelative, formatNumber } from './format.js';
 import { Bar, Button, EmptyState, Icon, IconButton, Notice, Spinner } from './ui.js';
@@ -300,16 +300,18 @@ function useProviderGate(sessionId) {
       const read = () => {
         if (!active) return;
         let provider = null;
+        let model;
         try {
           const directoryState = store.getSnapshot();
           if (isRecord(directoryState) && isRecord(directoryState.current)
             && typeof directoryState.current.provider === 'string') {
             provider = directoryState.current.provider;
+            model = directoryState.current.model;
           }
         } catch {
           provider = null;
         }
-        setGate({ available: true, ready: true, provider });
+        setGate({ available: true, ready: true, provider, model });
       };
       try {
         read();
@@ -572,7 +574,7 @@ function samePosition(previous, next) {
  * @param props - `t`, store `snapshot`, trigger/root refs, close callback.
  * @returns {import('react').ReactElement} the fixed-position popover.
  */
-function WidgetPopover({ t, snapshot, triggerRef, rootRef, onClose, locale }) {
+function WidgetPopover({ t, sessionId, model, snapshot, triggerRef, rootRef, onClose, locale }) {
   const React = rt.React;
   const popoverRef = React.useRef(null);
   // Measured in a layout effect: during the first render the trigger ref is not
@@ -674,6 +676,16 @@ function WidgetPopover({ t, snapshot, triggerRef, rootRef, onClose, locale }) {
   const errorRecord = isRecord(snapshot.error) ? snapshot.error : (overview !== null && isRecord(overview.error) ? overview.error : null);
   const stale = overview !== null && overview.stale === true;
 
+  const [reading, setReading] = React.useState(null);
+  React.useEffect(() => {
+    if (!loggedIn || loginExpired || !sessionId || !model) return;
+    let active = true;
+    fetchContext(sessionId, model).then(value => {
+      if (active) setReading(value);
+    }, () => { if (active) setReading(null); });
+    return () => { active = false; };
+  }, [sessionId, model, loggedIn, loginExpired, lastUpdated]);
+
   const refresh = () => {
     void callState('refreshOverview', { force: true });
   };
@@ -723,6 +735,15 @@ function WidgetPopover({ t, snapshot, triggerRef, rootRef, onClose, locale }) {
       body.push(h(StaleHint, { key: 'stale', t }));
     }
     body.push(h(CreditSection, { key: 'credit', t, locale, overview, now }));
+  }
+
+  // A measured context can remain useful while the billing endpoint is offline.
+  if (loggedIn && !loginExpired && Number.isSafeInteger(reading?.tokens) && reading.tokens >= 0) {
+    const limit = Number.isSafeInteger(reading.window) && reading.window > 0
+      ? ' / ' + formatNumber(reading.window, locale) : '';
+    body.push(h('div', { key: 'context', className: 'grk-widget-context' },
+      h('span', null, t('widget.credit.context')),
+      h('strong', null, formatNumber(reading.tokens, locale) + limit)));
   }
 
   // No placement yet (first layout effect has not run): render nothing rather
@@ -855,6 +876,9 @@ export function ComposerIndicator({ t: translate, sessionId }) {
       },
     }, content),
     portalToBody(open ? h(WidgetPopover, {
+      key: JSON.stringify([sessionId, gate.model, snapshot.login?.userId, snapshot.loggedIn, snapshot.loginExpired]),
+      sessionId,
+      model: gate.model,
       t,
       snapshot,
       triggerRef,
@@ -937,6 +961,7 @@ export const indicatorDicts = {
     'widget.action.openSupergrok': '打开 SuperGrok',
     'widget.action.signIn': '登录 Grok',
     'widget.action.relogin': '重新登录',
+    'widget.credit.context': '上次上下文 · Token',
     'widget.credit.remaining': '剩余额度',
     'widget.credit.remainingCaption': '当前周期剩余订阅额度',
     'widget.credit.barLabel': '剩余 {percent}',
@@ -975,6 +1000,7 @@ export const indicatorDicts = {
     'widget.action.openSupergrok': 'Open SuperGrok',
     'widget.action.signIn': 'Sign in to Grok',
     'widget.action.relogin': 'Sign in again',
+    'widget.credit.context': 'Last context · tokens',
     'widget.credit.remaining': 'Credit left',
     'widget.credit.remainingCaption': 'Subscription credit left this period',
     'widget.credit.barLabel': '{percent} left',
@@ -1246,6 +1272,22 @@ export const indicatorCss = `
 
 .grk-widget-text-error {
   color: var(--dsw-alias-state-error-primary);
+}
+
+.grk-widget-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+.grk-widget-context strong {
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+  overflow-wrap: anywhere;
 }
 
 .grk-widget-stats {

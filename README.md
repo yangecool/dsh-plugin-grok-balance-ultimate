@@ -38,6 +38,25 @@ subscription, and chat with Grok models — no API key pasted anywhere.
   Settings → Models mirrors the DeepSeek account row — sign-in state, account
   e-mail, expiry, sign-out.
 
+## Grok Build 1.0.116 compatibility
+
+- The credit popover shows **Last context** when the last response supplied
+  both context counters. This is the retained input plus output for the current
+  session and model. Usage totals still count the full call. The plugin keeps
+  up to 128 readings in memory and hides readings after 24 hours.
+- On the subscription route, a changed model-list ETag triggers a shared
+  refresh. Updated output limits and larger context windows reach subsequent
+  requests. Explicit model tables remain authoritative.
+- A live model must advertise backend search for hosted web or X search.
+  Otherwise the DSH web function stays available if the preset offers it.
+  PTC keeps its single `run_code` entry. DSH manages MCP loading and approval.
+- A confirmed loop in reasoning before any answer or tool activity can
+  trigger one extra attempt per turn. DSH handles retries and image offload.
+  When the request is too large, older image occurrences may be replaced by
+  attachment references in the model's context.
+- The plugin leaves global context metering, checkpoints and memory to DSH.
+  It does not start Grok's daemon, copy native memory or run background models.
+
 ## Install
 
 Supports DSH 0.4.0 starting with 0.4.0-rc.1 and the previous 0.2/0.3 range.
@@ -89,7 +108,7 @@ card.
 ## How it works
 
 - The Host half mounts same-origin routes under `/grok-balance` (status,
-  login, login poll, logout, config, overview). Every route re-uses the
+  login, login poll, logout, config, models, overview, context). Every route re-uses the
   connection carrier's browser-session gate, so a LAN peer that reaches the
   port cannot read account data.
 - The OAuth flow follows grok-build's protocol: device code at
@@ -167,6 +186,14 @@ Grok 订阅集成插件（DeepSeek Harness Web GUI）：用 xAI 账号 OAuth 登
 - **订阅联网搜索**会向 DSH 注册 Grok 搜索服务。切换到其他模型后，它会让出搜索，具体服务由 DSH 按配置选择。Grok 对话另有独立的内置网页搜索开关，开启时同名工具只发送一次，关闭后保留 DSH 提供的搜索函数。
 - **托管工具**在 xAI 端运行。网页搜索默认开启，X 搜索和云端代码执行默认关闭，可在设置中分别启用。云端执行不经过 DSH 本地命令审批。
 - **模型设置横栏**：设置 → 模型 底部的「Grok 账号」横栏与 DeepSeek 账号横栏同款——登录状态、账号邮箱、有效期、退出登录。
+
+## Grok Build 1.0.116 适配
+
+- 点击输入框额度环可查看「上次上下文」。只有响应同时提供上下文输入和输出时才显示二者之和。用量页保留整次调用的累计统计。读数按账号、会话和模型隔离，仅在内存中保留最近 128 条，24 小时后不再显示。
+- 订阅模型目录的 ETag 变化时，插件会自动刷新。新的输出上限和更大的上下文窗口会用于后续请求。手动固定的模型配置继续优先。
+- 实时目录中的模型需要明确支持托管搜索，才能使用 xAI 的网页或 X 搜索。其余模型沿用 DSH 预设提供的网页搜索函数。PTC 只开放 `run_code`，MCP 加载和审批由 DSH 管理。
+- 如果 Grok 在回答和调用工具前确认发生重复推理，每轮最多额外尝试一次。请求体超限时，通过 DSH 的图片卸载机制把较早的图片替换为附件引用。
+- 全局上下文计量、会话压缩和历史由 DSH 管理。插件不启动 Grok 守护进程，不导入原生记忆，也不在后台调用模型整理会话。
 
 ## 安装
 

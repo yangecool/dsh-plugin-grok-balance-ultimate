@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-grok-balance-ultimate",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Grok subscription for the DeepSeek Harness Web GUI: xAI OAuth device login, a usage page over the grok billing surfaces, subscription web search, and the Grok LLM route — no API key needed.",
   "type": "module",
   "main": "lib/index.js",

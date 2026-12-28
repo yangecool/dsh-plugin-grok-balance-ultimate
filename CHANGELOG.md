@@ -3,6 +3,22 @@
 All notable changes to this plugin are documented here. Version numbers follow
 [SemVer](https://semver.org/).
 
+## [0.2.1] - 2026-12-28
+
+### Changed
+
+- Follow Grok Build 1.0.116 subscription behavior for subagent conversation
+  groups, model defaults, tool streaming, compaction hints and backend search.
+- Observe model-list ETags and response limits without changing pinned models.
+- Show the last measured context in the credit popover separately from usage.
+
+### Fixed
+
+- Preserve DSH search functions for models without backend search, PTC and
+  minimal tool restrictions, and custom prompts. Correct the stock Chat persona.
+- Normalize reasoning replay after tool calls. Use DSH recovery for oversized
+  image requests and at most one pre-answer thinking-loop retry per turn.
+
 ## [0.2.0] - 2026-12-28
 
 ### Changed

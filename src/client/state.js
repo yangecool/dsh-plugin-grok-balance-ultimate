@@ -643,3 +643,8 @@ export const state = Object.freeze({
   translate,
   dispose,
 });
+
+/** Fetch only a process-local context reading for this conversation. */
+export function fetchContext(sessionId, model) {
+  return request('/context', { method: 'POST', body: { sessionId, model } });
+}
